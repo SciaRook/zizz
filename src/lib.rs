@@ -1,7 +1,6 @@
 use std::num::ParseIntError;
 
 /// Seconds from a bare number such as `90`
-/// 
 /// ```
 /// assert_eq!(zizz::parse_seconds("90"), Ok(90));
 /// ```
