@@ -13,9 +13,6 @@ mod tests {
 
     #[test]
     fn banner_is_name_space_version() {
-        assert_eq!(
-            banner(),
-            format!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
-        );
+        assert_eq!(banner(), concat!("zizz ", env!("CARGO_PKG_VERSION")));
     }
 }
