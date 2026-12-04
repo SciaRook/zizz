@@ -2,6 +2,8 @@ use std::env;
 use std::num::ParseIntError;
 use std::process;
 
+const USAGE: &str = "usage: zizz <duration>";
+
 #[derive(Debug, PartialEq)]
 enum Command {
     Version,
@@ -44,13 +46,11 @@ fn describe(seconds: u64) -> String {
 fn main() {
     let args: Vec<String> = env::args().collect();
 
-    let usage_text: &str = "usage: zizz <duration>";
-
     match command(&args) {
         Command::Version => println!("{}", banner()),
         Command::Sleep(seconds) => println!("{}", describe(seconds)),
         Command::Usage => {
-            eprintln!("{}", usage_text);
+            eprintln!("{}", USAGE);
             process::exit(2);
         }
         Command::InvalidDuration(input) => {
@@ -58,8 +58,7 @@ fn main() {
             process::exit(2);
         }
         Command::Help => {
-            println!("{}", usage_text);
-            process::exit(0);
+            println!("{}", USAGE);
         }
     }
 }
