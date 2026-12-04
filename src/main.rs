@@ -192,7 +192,10 @@ mod tests {
 
     #[test]
     fn parse_plus_90_seconds_gives_invalid_digit_error() {
-        assert_eq!(parse_seconds("+90").unwrap_err().kind(), &IntErrorKind::InvalidDigit);
+        assert_eq!(
+            parse_seconds("+90").unwrap_err().kind(),
+            &IntErrorKind::InvalidDigit
+        );
     }
 
     #[test]
