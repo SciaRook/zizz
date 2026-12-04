@@ -1,16 +1,18 @@
-use std::{env, process::exit};
+use std::env;
+use std::process;
 
 fn banner() -> String {
     format!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
 }
 
-// A single operand with whitespace removed
-// Caller guarantees `args` has two elements
+/// A single operand with whitespace removed
+/// 
+/// Caller guarantees `args` has two elements
 fn operand(args: &[String]) -> &str {
     args[1].trim()
 }
 
-// The line zizz prints for a valid operand
+/// The line zizz prints for a valid operand
 fn describe(input: &str) -> String {
     format!("would sleep for {input}")
 }
@@ -20,14 +22,14 @@ fn main() {
 
     if args.len() != 2 {
         eprintln!("usage: zizz <duration>");
-        exit(2)
+        process::exit(2);
     }
 
     if args[1] == "--version" {
-        println!("{}", banner())
+        println!("{}", banner());
     } else {
         let time_str = operand(&args);
-        println!("{}", describe(time_str))
+        println!("{}", describe(time_str));
     }
 }
 
