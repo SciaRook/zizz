@@ -46,11 +46,11 @@ fn main() {
         Command::Version => println!("{}", banner()),
         Command::Sleep(seconds) => println!("{}", describe(seconds)),
         Command::Usage => {
-            println!("usage: zizz <duration>");
+            eprintln!("usage: zizz <duration>");
             process::exit(2);
         }
         Command::InvalidDuration(input) => {
-            println!("zizz: invalid duration: {input:?}");
+            eprintln!("zizz: invalid duration: {input:?}");
             process::exit(2);
         }
     }
