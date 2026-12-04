@@ -8,6 +8,7 @@ enum Command {
     Sleep(u64),
     Usage,
     InvalidDuration(String),
+    Help,
 }
 
 fn banner() -> String {
@@ -23,6 +24,7 @@ fn parse_seconds(input: &str) -> Result<u64, ParseIntError> {
 fn command(args: &[String]) -> Command {
     match (args.get(1), args.get(2)) {
         (Some(arg), None) if arg == "--version" => Command::Version,
+        (Some(arg), None) if arg == "--help" => Command::Help,
         (Some(arg), None) => {
             let time_val = arg.trim();
             match parse_seconds(time_val) {
@@ -52,6 +54,10 @@ fn main() {
         Command::InvalidDuration(input) => {
             eprintln!("zizz: invalid duration: {input:?}");
             process::exit(2);
+        }
+        Command::Help => {
+            println!("usage: zizz <duration>");
+            process::exit(0);
         }
     }
 }
@@ -142,5 +148,10 @@ mod tests {
     #[test]
     fn describe_formats_line() {
         assert_eq!(describe(90), "would sleep for 90 seconds");
+    }
+
+    #[test]
+    fn help_flag() {
+        assert_eq!(command(&argv(&["zizz", "--help"])), Command::Help);
     }
 }
