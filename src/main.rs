@@ -34,16 +34,17 @@ fn flag(arg: &str) -> Option<Command> {
 /// Decides what zizz should do with its arguments
 fn command(args: &[String]) -> Command {
     match (args.get(1), args.get(2)) {
-        (Some(arg), None) => match flag(arg) {
-            Some(command) => command,
-            None => {
+        (Some(arg), None) => {
+            if let Some(command) = flag(arg) {
+                command
+            } else {
                 let time_val = arg.trim();
                 match parse_seconds(time_val) {
                     Ok(seconds) => Command::Sleep(seconds),
                     Err(_) => Command::InvalidDuration(time_val.to_string()),
                 }
             }
-        },
+        }
         _ => Command::Usage,
     }
 }
