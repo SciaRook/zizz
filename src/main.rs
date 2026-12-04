@@ -22,18 +22,28 @@ fn parse_seconds(input: &str) -> Result<u64, ParseIntError> {
     input.parse()
 }
 
+/// The command for a flag zizz knows, or `None` if `arg` is not one
+fn flag(arg: &str) -> Option<Command> {
+    match arg {
+        "--version" => Some(Command::Version),
+        "--help" | "-h" => Some(Command::Help),
+        _ => None,
+    }
+}
+
 /// Decides what zizz should do with its arguments
 fn command(args: &[String]) -> Command {
     match (args.get(1), args.get(2)) {
-        (Some(arg), None) if arg == "--version" => Command::Version,
-        (Some(arg), None) if arg == "--help" || arg == "-h" => Command::Help,
-        (Some(arg), None) => {
-            let time_val = arg.trim();
-            match parse_seconds(time_val) {
-                Ok(seconds) => Command::Sleep(seconds),
-                Err(_) => Command::InvalidDuration(time_val.to_string()),
+        (Some(arg), None) => match flag(arg) {
+            Some(command) => command,
+            None => {
+                let time_val = arg.trim();
+                match parse_seconds(time_val) {
+                    Ok(seconds) => Command::Sleep(seconds),
+                    Err(_) => Command::InvalidDuration(time_val.to_string()),
+                }
             }
-        }
+        },
         _ => Command::Usage,
     }
 }
@@ -155,5 +165,17 @@ mod tests {
     fn help_flag() {
         assert_eq!(command(&argv(&["zizz", "--help"])), Command::Help);
         assert_eq!(command(&argv(&["zizz", "-h"])), Command::Help);
+    }
+
+    #[test]
+    fn flag_command_returns_expected_commands() {
+        assert_eq!(flag("--version"), Some(Command::Version));
+        assert_eq!(flag("--help"), Some(Command::Help));
+        assert_eq!(flag("-h"), Some(Command::Help));
+    }
+
+    #[test]
+    fn empty_flag_returns_none() {
+        assert_eq!(flag(""), None);
     }
 }
