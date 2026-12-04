@@ -24,7 +24,7 @@ fn parse_seconds(input: &str) -> Result<u64, ParseIntError> {
 fn command(args: &[String]) -> Command {
     match (args.get(1), args.get(2)) {
         (Some(arg), None) if arg == "--version" => Command::Version,
-        (Some(arg), None) if arg == "--help" => Command::Help,
+        (Some(arg), None) if arg == "--help" || arg == "-h" => Command::Help,
         (Some(arg), None) => {
             let time_val = arg.trim();
             match parse_seconds(time_val) {
@@ -44,11 +44,13 @@ fn describe(seconds: u64) -> String {
 fn main() {
     let args: Vec<String> = env::args().collect();
 
+    let usage_text: &str = "usage: zizz <duration>";
+
     match command(&args) {
         Command::Version => println!("{}", banner()),
         Command::Sleep(seconds) => println!("{}", describe(seconds)),
         Command::Usage => {
-            eprintln!("usage: zizz <duration>");
+            eprintln!("{}", usage_text);
             process::exit(2);
         }
         Command::InvalidDuration(input) => {
@@ -56,7 +58,7 @@ fn main() {
             process::exit(2);
         }
         Command::Help => {
-            println!("usage: zizz <duration>");
+            println!("{}", usage_text);
             process::exit(0);
         }
     }
@@ -153,5 +155,6 @@ mod tests {
     #[test]
     fn help_flag() {
         assert_eq!(command(&argv(&["zizz", "--help"])), Command::Help);
+        assert_eq!(command(&argv(&["zizz", "-h"])), Command::Help);
     }
 }
