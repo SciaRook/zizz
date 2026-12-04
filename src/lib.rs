@@ -1,6 +1,10 @@
 use std::num::ParseIntError;
 
 /// Seconds from a bare number such as `90`
+/// 
+/// ```
+/// assert_eq!(zizz::parse_seconds("90"), Ok(90));
+/// ```
 pub fn parse_seconds(input: &str) -> Result<u64, ParseIntError> {
     if input.starts_with("+") {
         return "+".parse::<u64>();
