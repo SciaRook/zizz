@@ -55,6 +55,12 @@ fn describe(seconds: u64) -> String {
 }
 
 fn main() {
+    println!("{:?}", parse_seconds("90"));
+    println!("{:?}", parse_seconds("5m"));
+    println!("{:?}", parse_seconds(""));
+    println!("{:?}", parse_seconds("18446744073709551616"));
+    println!("{:?}", parse_seconds("+90"));
+
     let args: Vec<String> = env::args().collect();
 
     match command(&args) {
@@ -76,6 +82,8 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    use std::num::IntErrorKind;
+
     use super::*;
 
     /// Builds an argument list the way `env::args` would
@@ -178,5 +186,19 @@ mod tests {
     #[test]
     fn empty_flag_returns_none() {
         assert_eq!(flag(""), None);
+    }
+
+    #[test]
+    fn parse_seconds_gives_expected_output() {
+        assert_eq!(parse_seconds("90"), Ok(90));
+        assert_eq!(parse_seconds("").unwrap_err().kind(), &IntErrorKind::Empty);
+        assert_eq!(
+            parse_seconds("5m").unwrap_err().kind(),
+            &IntErrorKind::InvalidDigit
+        );
+        assert_eq!(
+            parse_seconds("18446744073709551616").unwrap_err().kind(),
+            &IntErrorKind::PosOverflow
+        );
     }
 }
