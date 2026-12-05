@@ -1,6 +1,6 @@
 use std::env;
 use std::process;
-use zizz::parse_seconds;
+use zizz::parse_duration;
 
 const USAGE: &str = "usage: zizz <duration>";
 
@@ -34,7 +34,7 @@ fn command(args: &[String]) -> Command {
                 cmd
             } else {
                 let time_val = arg.trim();
-                match parse_seconds(time_val) {
+                match parse_duration(time_val) {
                     Ok(seconds) => Command::Sleep(seconds),
                     Err(_) => Command::InvalidDuration(time_val.to_string()),
                 }
@@ -103,11 +103,8 @@ mod tests {
     }
 
     #[test]
-    fn unit_suffix_is_not_supported_yet() {
-        assert_eq!(
-            command(&argv(&["zizz", "5m"])),
-            Command::InvalidDuration(String::from("5m"))
-        );
+    fn unit_suffix_gives_expected_output() {
+        assert_eq!(command(&argv(&["zizz", "5m"])), Command::Sleep(300));
     }
 
     #[test]
