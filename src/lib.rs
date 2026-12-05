@@ -37,7 +37,7 @@ impl fmt::Display for DurationError {
             DurationError::TooLarge => write!(f, "too large, the maximum is about 584 years"),
             DurationError::MissingUnit => write!(f, "a number after seconds needs a unit"),
             DurationError::ExtraPoint(decimal) => {
-                write!(f, "excessive decimalisation {decimal:?} was encountered")
+                write!(f, "a number can only have one point, found {decimal:?}")
             }
         }
     }
@@ -589,7 +589,7 @@ mod tests {
     fn extra_point_message_returns_correct_output() {
         assert_eq!(
             DurationError::ExtraPoint(String::from(".5h")).to_string(),
-            "excessive decimalisation \".5h\" was encountered"
+            "a number can only have one point, found \".5h\""
         );
     }
 }

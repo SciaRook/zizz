@@ -61,7 +61,7 @@ fn main() {
             process::exit(2);
         }
         Command::InvalidDuration(input, error) => {
-            eprintln!("zizz: invalid duration: {input:?}: {error}");
+            eprintln!("zizz: invalid duration {input:?}: {error}");
             process::exit(2);
         }
         Command::Help => {
