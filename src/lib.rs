@@ -371,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn split_duration_returns_expected_value() {
+    fn split_duration_returns_tuple_with_correctly_parsed_values() {
         assert_eq!(split_duration("1h30m"), ("1", "h", "30m"));
     }
 }
