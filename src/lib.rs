@@ -471,6 +471,11 @@ mod tests {
     }
 
     #[test]
+    fn parse_duration_1_h_dot_5_m_ok() {
+        assert_eq!(parse_duration("1h.5m"), Ok(HOUR + 30 * SECOND));
+    }
+
+    #[test]
     fn parse_duration_dot_returns_missing_number() {
         assert_eq!(parse_duration("."), Err(DurationError::MissingNumber));
     }
