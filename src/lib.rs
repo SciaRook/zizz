@@ -69,9 +69,9 @@ fn split_duration(duration: &str) -> (&str, &str, &str) {
         }
     }
 
-    let (digits, after_digits) = duration.split_at(end);
+    let (number, after_number) = duration.split_at(end);
     end = 0;
-    for c in after_digits.chars() {
+    for c in after_number.chars() {
         if !c.is_ascii_digit() && c != '.' {
             end += c.len_utf8();
         } else {
@@ -79,9 +79,9 @@ fn split_duration(duration: &str) -> (&str, &str, &str) {
         }
     }
 
-    let (unit, after_unit) = after_digits.split_at(end);
+    let (unit, after_unit) = after_number.split_at(end);
 
-    (digits, unit, after_unit)
+    (number, unit, after_unit)
 }
 
 /// Nanoseconds in a duration such as `90`, `30s`, `5m`, or `2h`.
@@ -126,15 +126,14 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
 
         let whole_number = match whole.parse::<u64>() {
             Err(_) if whole.is_empty() => 0,
-            Ok(whole) => whole,
+            Ok(n) => n,
             Err(_) => return Err(DurationError::TooLarge),
         };
 
         let mult = match unit.trim() {
             "" if after_unit.starts_with('.') => {
-                return Err(DurationError::UnknownUnit(String::from(after_unit)))
+                return Err(DurationError::UnknownUnit(String::from(after_unit)));
             }
-            "" if !after_unit.is_empty() => return Err(DurationError::MissingUnit),
             "" => bare_number_unit(previous).ok_or(DurationError::MissingUnit)?,
             "s" | "sec" | "secs" | "second" | "seconds" => SECOND,
             "m" | "min" | "mins" | "minute" | "minutes" => MINUTE,
@@ -145,14 +144,14 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
 
         rest = after_unit;
         previous = Some(mult);
-        let nanoseconds = whole_number
+        let whole_part: u64 = whole_number
             .checked_mul(mult)
             .ok_or(DurationError::TooLarge)?;
-        let fraction_nanoseconds = nanoseconds
+        let nanoseconds = whole_part
             .checked_add(fraction_nanos(fraction, mult))
             .ok_or(DurationError::TooLarge)?;
         total = total
-            .checked_add(fraction_nanoseconds)
+            .checked_add(nanoseconds)
             .ok_or(DurationError::TooLarge)?;
     }
 
