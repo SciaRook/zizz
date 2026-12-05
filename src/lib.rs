@@ -1,3 +1,5 @@
+use std::fmt;
+
 /// One second, in nanoseconds
 pub const SECOND: u64 = 1_000_000_000;
 /// One minute, in nanoseconds
@@ -20,6 +22,18 @@ pub enum DurationError {
     TooLarge,
     /// A unit is missing
     MissingUnit,
+}
+
+impl fmt::Display for DurationError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            DurationError::Empty => write!(f, "the duration is empty"),
+            DurationError::MissingNumber => write!(f, "expected a number"),
+            DurationError::UnknownUnit(unit) => write!(f, "unknown unit \"{unit:?}\", expected s, m, h or d"),
+            DurationError::TooLarge => write!(f, "too large, the maximum is about 584 years"),
+            DurationError::MissingUnit => write!(f, "a number after seconds needs a unit")
+        }
+    }
 }
 
 fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
