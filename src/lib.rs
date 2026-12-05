@@ -20,7 +20,7 @@ pub enum DurationError {
     UnknownUnit(String),
     /// The duration does not fit in a `u64` number of nanoseconds
     TooLarge,
-    /// A unit is missing
+    /// A bare number came after seconds, no smaller unit exists for it
     MissingUnit,
     /// An extra decimalisation was encountered unexpectedly
     ExtraPoint(String),
@@ -508,7 +508,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_duration_1_dot_5_dot_5_h_returns_unknown_unit() {
+    fn parse_duration_1_dot_5_dot_5_h_returns_extra_point() {
         assert_eq!(
             parse_duration("1.5.5h"),
             Err(DurationError::ExtraPoint(String::from(".5h")))

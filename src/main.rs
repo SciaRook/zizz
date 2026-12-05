@@ -36,7 +36,7 @@ fn command(args: &[String]) -> Command {
             } else {
                 let time_val = arg.trim();
                 match parse_duration(time_val) {
-                    Ok(seconds) => Command::Sleep(seconds),
+                    Ok(nanos) => Command::Sleep(nanos),
                     Err(error) => Command::InvalidDuration(time_val.to_string(), error),
                 }
             }
