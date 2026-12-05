@@ -22,8 +22,8 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     }
 
     let mut end = 0;
-    for char in input.chars() {
-        if char.is_ascii_digit() {
+    for c in input.chars() {
+        if c.is_ascii_digit() {
             end += 1;
         } else {
             break;
@@ -36,21 +36,18 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
         return Err(DurationError::MissingNumber);
     }
 
-    let number;
-    let mult;
-    match digits.parse::<u64>() {
-        Ok(n) => {
-            number = n;
-            match unit.trim() {
-                "" | "s" | "second" | "seconds" => mult = 1,
-                "m" | "min" | "mins" => mult = 60,
-                "h" | "hour" | "hours" => mult = 3600,
-                "d" | "day" | "days" => mult = 86400,
-                other => return Err(DurationError::UnknownUnit(String::from(other))),
-            }
-        }
+    let number = match digits.parse::<u64>() {
+        Ok(n) => n,
         Err(_) => return Err(DurationError::TooLarge),
-    }
+    };
+
+    let mult = match unit.trim() {
+        "" | "s" | "sec" | "secs" | "second" | "seconds" => 1,
+        "m" | "min" | "mins" | "minute" | "minutes" => 60,
+        "h" | "hr" | "hour" | "hours" => 3600,
+        "d" | "day" | "days" => 86400,
+        other => return Err(DurationError::UnknownUnit(String::from(other))),
+    };
 
     match number.checked_mul(mult) {
         Some(result) => Ok(result),
@@ -68,48 +65,23 @@ mod tests {
     }
 
     #[test]
+    fn parse_duration_0_s_ok() {
+        assert_eq!(parse_duration("0s"), Ok(0));
+    }
+
+    #[test]
     fn parse_duration_30_s_ok() {
         assert_eq!(parse_duration("30s"), Ok(30));
     }
 
     #[test]
-    fn parse_duration_5_m_ok() {
-        assert_eq!(parse_duration("5m"), Ok(300));
+    fn parse_duration_1_sec_ok() {
+        assert_eq!(parse_duration("1sec"), Ok(1));
     }
 
     #[test]
-    fn parse_duration_1_minute_ok() {
-        assert_eq!(parse_duration("1min"), Ok(60));
-    }
-
-    #[test]
-    fn parse_duration_2_minutes_ok() {
-        assert_eq!(parse_duration("2mins"), Ok(120));
-    }
-
-    #[test]
-    fn parse_duration_5_space_m_ok() {
-        assert_eq!(parse_duration("5 m"), Ok(300));
-    }
-
-    #[test]
-    fn parse_duration_2_h_ok() {
-        assert_eq!(parse_duration("2h"), Ok(7200));
-    }
-
-    #[test]
-    fn parse_duration_1_hour_ok() {
-        assert_eq!(parse_duration("1hour"), Ok(3600));
-    }
-
-    #[test]
-    fn parse_duration_2_hours_ok() {
-        assert_eq!(parse_duration("2hours"), Ok(7200));
-    }
-
-    #[test]
-    fn parse_duration_0_s_ok() {
-        assert_eq!(parse_duration("0s"), Ok(0));
+    fn parse_duration_2_secs_ok() {
+        assert_eq!(parse_duration("2secs"), Ok(2));
     }
 
     #[test]
@@ -123,8 +95,68 @@ mod tests {
     }
 
     #[test]
+    fn parse_duration_5_m_ok() {
+        assert_eq!(parse_duration("5m"), Ok(300));
+    }
+
+    #[test]
+    fn parse_duration_1_min_ok() {
+        assert_eq!(parse_duration("1min"), Ok(60));
+    }
+
+    #[test]
+    fn parse_duration_2_mins_ok() {
+        assert_eq!(parse_duration("2mins"), Ok(120));
+    }
+
+    #[test]
+    fn parse_duration_1_minute_ok() {
+        assert_eq!(parse_duration("1minute"), Ok(60));
+    }
+
+    #[test]
+    fn parse_duration_2_minutes_ok() {
+        assert_eq!(parse_duration("2minutes"), Ok(120));
+    }
+
+    #[test]
+    fn parse_duration_5_space_m_ok() {
+        assert_eq!(parse_duration("5 m"), Ok(300));
+    }
+
+    #[test]
+    fn parse_duration_2_h_ok() {
+        assert_eq!(parse_duration("2h"), Ok(7200));
+    }
+
+    #[test]
+    fn parse_duration_1_hr_ok() {
+        assert_eq!(parse_duration("1hr"), Ok(3600));
+    }
+
+    #[test]
+    fn parse_duration_1_hour_ok() {
+        assert_eq!(parse_duration("1hour"), Ok(3600));
+    }
+
+    #[test]
+    fn parse_duration_2_hours_ok() {
+        assert_eq!(parse_duration("2hours"), Ok(7200));
+    }
+
+    #[test]
     fn parse_duration_5_d_ok() {
         assert_eq!(parse_duration("5d"), Ok(432000));
+    }
+
+    #[test]
+    fn parse_duration_1_day_ok() {
+        assert_eq!(parse_duration("1day"), Ok(86400));
+    }
+
+    #[test]
+    fn parse_duration_2_days_ok() {
+        assert_eq!(parse_duration("2days"), Ok(172800));
     }
 
     #[test]
