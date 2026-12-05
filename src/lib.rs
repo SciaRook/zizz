@@ -20,8 +20,7 @@ pub enum DurationError {
 /// Callers must trim their inputs. No leading whitespace is allowed.
 ///
 /// ```
-/// use zizz::{parse_duration, DurationError};
-///
+/// use zizz::DurationError;
 /// assert_eq!(zizz::parse_duration(" 5m"), Err(DurationError::MissingNumber))
 /// ```
 pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
