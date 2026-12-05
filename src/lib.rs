@@ -55,10 +55,11 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     match digits.parse::<u64>() {
         Ok(n) => {
             number = n;
-            match unit {
-                "" | "s" => mult = 1,
-                "m" => mult = 60,
-                "h" => mult = 3600,
+            match unit.trim() {
+                "" | "s" | "second" | "seconds" => mult = 1,
+                "m" | "min" | "mins" => mult = 60,
+                "h" | "hour" | "hours" => mult = 3600,
+                "d" | "day" | "days" => mult = 86400,
                 other => return Err(DurationError::UnknownUnit(String::from(other))),
             }
         }
@@ -126,13 +127,53 @@ mod tests {
     }
 
     #[test]
+    fn parse_duration_1_minute_ok() {
+        assert_eq!(parse_duration("1min"), Ok(60));
+    }
+
+    #[test]
+    fn parse_duration_2_minutes_ok() {
+        assert_eq!(parse_duration("2mins"), Ok(120));
+    }
+
+    #[test]
+    fn parse_duration_5_space_m_ok() {
+        assert_eq!(parse_duration("5 m"), Ok(300));
+    }
+
+    #[test]
     fn parse_duration_2_h_ok() {
         assert_eq!(parse_duration("2h"), Ok(7200));
     }
 
     #[test]
+    fn parse_duration_1_hour_ok() {
+        assert_eq!(parse_duration("1hour"), Ok(3600));
+    }
+
+    #[test]
+    fn parse_duration_2_hours_ok() {
+        assert_eq!(parse_duration("2hours"), Ok(7200));
+    }
+
+    #[test]
     fn parse_duration_0_s_ok() {
         assert_eq!(parse_duration("0s"), Ok(0));
+    }
+
+    #[test]
+    fn parse_duration_1_second_ok() {
+        assert_eq!(parse_duration("1second"), Ok(1));
+    }
+
+    #[test]
+    fn parse_duration_2_seconds_ok() {
+        assert_eq!(parse_duration("2seconds"), Ok(2));
+    }
+
+    #[test]
+    fn parse_duration_5_d_ok() {
+        assert_eq!(parse_duration("5d"), Ok(432000));
     }
 
     #[test]
