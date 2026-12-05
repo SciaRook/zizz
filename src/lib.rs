@@ -72,7 +72,7 @@ fn split_duration(duration: &str) -> (&str, &str, &str) {
     let (digits, after_digits) = duration.split_at(end);
     end = 0;
     for c in after_digits.chars() {
-        if !c.is_ascii_digit() {
+        if !c.is_ascii_digit() && c != '.' {
             end += c.len_utf8();
         } else {
             break;
@@ -131,6 +131,10 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
         };
 
         let mult = match unit.trim() {
+            "" if after_unit.starts_with('.') => {
+                return Err(DurationError::UnknownUnit(String::from(after_unit)))
+            }
+            "" if !after_unit.is_empty() => return Err(DurationError::MissingUnit),
             "" => bare_number_unit(previous).ok_or(DurationError::MissingUnit)?,
             "s" | "sec" | "secs" | "second" | "seconds" => SECOND,
             "m" | "min" | "mins" | "minute" | "minutes" => MINUTE,
@@ -481,7 +485,7 @@ mod tests {
     fn parse_duration_1_dot_5_dot_5_h_returns_unknown_unit() {
         assert_eq!(
             parse_duration("1.5.5h"),
-            Err(DurationError::UnknownUnit(String::from(".")))
+            Err(DurationError::UnknownUnit(String::from(".5h")))
         );
     }
 
