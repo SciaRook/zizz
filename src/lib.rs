@@ -11,10 +11,18 @@ pub enum DurationError {
     TooLarge,
 }
 
-/// Seconds in a duration such as `90`, `30s`, `5m`, or `2h`
+/// Seconds in a duration such as `90`, `30s`, `5m`, or `2h`.
 ///
 /// ```
 /// assert_eq!(zizz::parse_duration("5m"), Ok(300));
+/// ```
+///
+/// Callers must trim their inputs. No leading whitespace is allowed.
+///
+/// ```
+/// use zizz::{parse_duration, DurationError};
+///
+/// assert_eq!(zizz::parse_duration(" 5m"), Err(DurationError::MissingNumber))
 /// ```
 pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     if input.is_empty() {
@@ -157,6 +165,11 @@ mod tests {
     #[test]
     fn parse_duration_2_days_ok() {
         assert_eq!(parse_duration("2days"), Ok(172800));
+    }
+
+    #[test]
+    fn parse_duration_space_5_m_returns_missing_number() {
+        assert_eq!(parse_duration(" 5m"), Err(DurationError::MissingNumber));
     }
 
     #[test]
