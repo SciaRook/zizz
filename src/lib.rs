@@ -32,6 +32,20 @@ fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
     }
 }
 
+/// Nanoseconds for the digits after a decimal point, such as the `5` in `1.5h`.
+fn fraction_nanos(fraction: &str, mult: u64) -> u64 {
+    let mut nanos: u64 = 0;
+    let mut place: u64 = mult;
+
+    for c in fraction.chars() {
+        let digit = c as u64 - '0' as u64;
+        place /= 10;
+        nanos += digit * place;
+    }
+
+    nanos
+}
+
 /// Split a duration string into its constituent parts.
 ///
 /// # Arguments
@@ -43,8 +57,12 @@ fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
 /// * (&str, &str, &str) - A tuple containing digits (`1`), unit (`h`), and after_units (`30m`).
 fn split_duration(duration: &str) -> (&str, &str, &str) {
     let mut end = 0;
+    let mut seen_point = false;
     for c in duration.chars() {
         if c.is_ascii_digit() {
+            end += c.len_utf8();
+        } else if c == '.' && !seen_point {
+            seen_point = true;
             end += c.len_utf8();
         } else {
             break;
@@ -97,12 +115,18 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     while !rest.is_empty() {
         let (digits, unit, after_unit) = split_duration(rest);
 
-        if digits.is_empty() {
+        if digits.is_empty() || digits == "." {
             return Err(DurationError::MissingNumber);
         }
 
-        let number = match digits.parse::<u64>() {
-            Ok(n) => n,
+        let (whole, fraction) = match digits.split_once(".") {
+            Some((before, after)) => (before, after),
+            None => (digits, ""),
+        };
+
+        let whole_number = match whole.parse::<u64>() {
+            Err(_) if whole.is_empty() => 0,
+            Ok(whole) => whole,
             Err(_) => return Err(DurationError::TooLarge),
         };
 
@@ -117,8 +141,15 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
 
         rest = after_unit;
         previous = Some(mult);
-        let nanoseconds = number.checked_mul(mult).ok_or(DurationError::TooLarge)?;
-        total = total.checked_add(nanoseconds).ok_or(DurationError::TooLarge)?;
+        let nanoseconds = whole_number
+            .checked_mul(mult)
+            .ok_or(DurationError::TooLarge)?;
+        let fraction_nanoseconds = nanoseconds
+            .checked_add(fraction_nanos(fraction, mult))
+            .ok_or(DurationError::TooLarge)?;
+        total = total
+            .checked_add(fraction_nanoseconds)
+            .ok_or(DurationError::TooLarge)?;
     }
 
     Ok(total)
@@ -389,6 +420,80 @@ mod tests {
     }
 
     #[test]
+    fn parse_duration_1_dot_5_h_ok() {
+        assert_eq!(parse_duration("1.5h"), Ok(HOUR + 30 * MINUTE));
+    }
+
+    #[test]
+    fn parse_duration_1_dot_5_ok() {
+        assert_eq!(parse_duration("1.5"), Ok(3 * SECOND / 2));
+    }
+
+    #[test]
+    fn parse_duration_0_dot_5_m_ok() {
+        assert_eq!(parse_duration("0.5m"), Ok(30 * SECOND));
+    }
+
+    #[test]
+    fn parse_duration_dot_5_h_ok() {
+        assert_eq!(parse_duration(".5h"), Ok(30 * MINUTE));
+    }
+
+    #[test]
+    fn parse_duration_1_dot_h_ok() {
+        assert_eq!(parse_duration("1.h"), Ok(HOUR));
+    }
+
+    #[test]
+    fn parse_duration_2_dot_01_s_ok() {
+        assert_eq!(parse_duration("2.01s"), Ok(2 * SECOND + 10_000_000));
+    }
+
+    #[test]
+    fn parse_duration_1_h_30_dot_5_ok() {
+        assert_eq!(
+            parse_duration("1h30.5"),
+            Ok(HOUR + 30 * MINUTE + 30 * SECOND)
+        );
+    }
+
+    #[test]
+    fn parse_duration_0_dot_1234567891_s_ok() {
+        assert_eq!(parse_duration("0.1234567891s"), Ok(123_456_789));
+    }
+
+    #[test]
+    fn parse_duration_0_dot_0000000009s_ok() {
+        assert_eq!(parse_duration("0.0000000009s"), Ok(0));
+    }
+
+    #[test]
+    fn parse_duration_dot_returns_missing_number() {
+        assert_eq!(parse_duration("."), Err(DurationError::MissingNumber));
+    }
+
+    #[test]
+    fn parse_duration_dot_h_returns_missing_number() {
+        assert_eq!(parse_duration(".h"), Err(DurationError::MissingNumber));
+    }
+
+    #[test]
+    fn parse_duration_1_dot_5_dot_5_h_returns_unknown_unit() {
+        assert_eq!(
+            parse_duration("1.5.5h"),
+            Err(DurationError::UnknownUnit(String::from(".")))
+        );
+    }
+
+    #[test]
+    fn parse_duration_max_seconds_dot_8_s_returns_too_large() {
+        assert_eq!(
+            parse_duration("18446744073.8s"),
+            Err(DurationError::TooLarge)
+        );
+    }
+
+    #[test]
     fn parse_duration_5_emoji_returns_unknown_unit() {
         assert_eq!(
             parse_duration("5\u{1F642}"),
@@ -397,7 +502,12 @@ mod tests {
     }
 
     #[test]
-    fn split_duration_returns_tuple_with_correctly_parsed_values() {
+    fn split_duration_1_h_30_m_returns_tuple_with_correctly_parsed_values() {
         assert_eq!(split_duration("1h30m"), ("1", "h", "30m"));
+    }
+
+    #[test]
+    fn split_duration_1_dot_5_h_30_m_returns_tuple_with_correctly_parsed_values() {
+        assert_eq!(split_duration("1.5h30m"), ("1.5", "h", "30m"));
     }
 }

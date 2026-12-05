@@ -153,6 +153,14 @@ mod tests {
     }
 
     #[test]
+    fn decimalised_duration_is_valid() {
+        assert_eq!(
+            command(&argv(&["zizz", "1.5h"])),
+            Command::Sleep(HOUR + 30 * MINUTE)
+        );
+    }
+
+    #[test]
     fn no_operand_is_usage() {
         assert_eq!(command(&argv(&["zizz"])), Command::Usage);
     }
