@@ -49,7 +49,7 @@ fn split_duration(duration: &str) -> (&str, &str, &str) {
     let (digits, after_digits) = duration.split_at(end);
     end = 0;
     for c in after_digits.chars() {
-        if c.is_alphabetic() || c == ' ' {
+        if !c.is_ascii_digit() {
             end += c.len_utf8();
         } else {
             break;
@@ -359,6 +359,14 @@ mod tests {
         assert_eq!(
             parse_duration("18446744073709551615m"),
             Err(DurationError::TooLarge)
+        );
+    }
+
+    #[test]
+    fn parse_duration_5_emoji_returns_unknown_unit() {
+        assert_eq!(
+            parse_duration("5�"),
+            Err(DurationError::UnknownUnit(String::from("�")))
         );
     }
 
