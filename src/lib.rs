@@ -17,10 +17,25 @@ pub enum DurationError {
     MissingUnit,
 }
 
+fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
+    match previous {
+        None => Some(1),
+        Some(DAY) => Some(HOUR),
+        Some(HOUR) => Some(MINUTE),
+        Some(MINUTE) => Some(1),
+        _ => None,
+    }
+}
+
 /// Seconds in a duration such as `90`, `30s`, `5m`, or `2h`.
 ///
 /// ```
 /// assert_eq!(zizz::parse_duration("5m"), Ok(300));
+/// ```
+///
+/// You are also able to parse compound durations such as `1h30m`.
+/// ```
+/// assert_eq!(zizz::parse_duration("1h30m"), Ok(5400));
 /// ```
 ///
 /// Callers must trim their inputs. No leading whitespace is allowed.
@@ -34,6 +49,7 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
         return Err(DurationError::Empty);
     }
 
+    let mut previous: Option<u64> = None;
     let mut rest = input;
     let mut total: u64 = 0;
 
@@ -69,7 +85,8 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
         };
 
         let mult = match unit.trim() {
-            "" | "s" | "sec" | "secs" | "second" | "seconds" => 1,
+            "" => bare_number_unit(previous).ok_or(DurationError::MissingUnit)?,
+            "s" | "sec" | "secs" | "second" | "seconds" => 1,
             "m" | "min" | "mins" | "minute" | "minutes" => MINUTE,
             "h" | "hr" | "hour" | "hours" => HOUR,
             "d" | "day" | "days" => DAY,
@@ -77,6 +94,7 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
         };
 
         rest = after_unit;
+        previous = Some(mult);
         let seconds = number.checked_mul(mult).ok_or(DurationError::TooLarge)?;
         total = total.checked_add(seconds).ok_or(DurationError::TooLarge)?;
     }
@@ -225,6 +243,11 @@ mod tests {
     }
 
     #[test]
+    fn parse_duration_1_h_30_ok() {
+        assert_eq!(parse_duration("1h30"), Ok(5400));
+    }
+
+    #[test]
     fn parse_duration_1_h_30_m_ok() {
         assert_eq!(parse_duration("1h30m"), Ok(5400));
     }
@@ -252,6 +275,31 @@ mod tests {
     #[test]
     fn parse_duration_1_h_1_h_ok() {
         assert_eq!(parse_duration("1h1h"), Ok(7200));
+    }
+
+    #[test]
+    fn parse_duration_1_d_12_ok() {
+        assert_eq!(parse_duration("1d12"), Ok(129600));
+    }
+
+    #[test]
+    fn parse_duration_1_h_30_m_15_ok() {
+        assert_eq!(parse_duration("1h30m15"), Ok(5415));
+    }
+
+    #[test]
+    fn parse_duration_1_h_space_30_ok() {
+        assert_eq!(parse_duration("1h 30"), Ok(5400));
+    }
+
+    #[test]
+    fn parse_duration_30_s_15_returns_missing_unit() {
+        assert_eq!(parse_duration("30s15"), Err(DurationError::MissingUnit));
+    }
+
+    #[test]
+    fn parse_duration_90_space_30_returns_missing_unit() {
+        assert_eq!(parse_duration("90 30"), Err(DurationError::MissingUnit));
     }
 
     #[test]

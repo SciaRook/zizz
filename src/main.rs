@@ -140,6 +140,11 @@ mod tests {
     }
 
     #[test]
+    fn compound_duration_is_valid() {
+        assert_eq!(command(&argv(&["zizz", "1h30m"])), Command::Sleep(5400));
+    }
+
+    #[test]
     fn no_operand_is_usage() {
         assert_eq!(command(&argv(&["zizz"])), Command::Usage);
     }
