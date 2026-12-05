@@ -1,7 +1,7 @@
 use std::env;
 use std::process;
 use std::time::Duration;
-use zizz::parse_duration;
+use zizz::{DurationError, parse_duration};
 
 const USAGE: &str = "usage: zizz <duration>";
 
@@ -10,7 +10,7 @@ enum Command {
     Version,
     Sleep(u64),
     Usage,
-    InvalidDuration(String),
+    InvalidDuration(String, DurationError),
     Help,
 }
 
@@ -37,7 +37,7 @@ fn command(args: &[String]) -> Command {
                 let time_val = arg.trim();
                 match parse_duration(time_val) {
                     Ok(seconds) => Command::Sleep(seconds),
-                    Err(_) => Command::InvalidDuration(time_val.to_string()),
+                    Err(error) => Command::InvalidDuration(time_val.to_string(), error),
                 }
             }
         }
@@ -60,8 +60,8 @@ fn main() {
             eprintln!("{}", USAGE);
             process::exit(2);
         }
-        Command::InvalidDuration(input) => {
-            eprintln!("zizz: invalid duration: {input:?}");
+        Command::InvalidDuration(input, error) => {
+            eprintln!("zizz: invalid duration: {input:?}: {error}");
             process::exit(2);
         }
         Command::Help => {
@@ -116,7 +116,7 @@ mod tests {
     fn negative_is_invalid() {
         assert_eq!(
             command(&argv(&["zizz", "-90"])),
-            Command::InvalidDuration(String::from("-90"))
+            Command::InvalidDuration(String::from("-90"), DurationError::MissingNumber)
         );
     }
 
@@ -124,7 +124,7 @@ mod tests {
     fn empty_operand_is_invalid() {
         assert_eq!(
             command(&argv(&["zizz", ""])),
-            Command::InvalidDuration(String::new())
+            Command::InvalidDuration(String::new(), DurationError::Empty)
         );
     }
 
@@ -132,7 +132,10 @@ mod tests {
     fn too_large_for_u64_is_invalid() {
         assert_eq!(
             command(&argv(&["zizz", "18446744073709551616"])),
-            Command::InvalidDuration(String::from("18446744073709551616"))
+            Command::InvalidDuration(
+                String::from("18446744073709551616"),
+                DurationError::TooLarge
+            )
         );
     }
 

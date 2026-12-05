@@ -29,9 +29,11 @@ impl fmt::Display for DurationError {
         match self {
             DurationError::Empty => write!(f, "the duration is empty"),
             DurationError::MissingNumber => write!(f, "expected a number"),
-            DurationError::UnknownUnit(unit) => write!(f, "unknown unit \"{unit:?}\", expected s, m, h or d"),
+            DurationError::UnknownUnit(unit) => {
+                write!(f, "unknown unit \"{unit:?}\", expected s, m, h or d")
+            }
             DurationError::TooLarge => write!(f, "too large, the maximum is about 584 years"),
-            DurationError::MissingUnit => write!(f, "a number after seconds needs a unit")
+            DurationError::MissingUnit => write!(f, "a number after seconds needs a unit"),
         }
     }
 }
