@@ -27,6 +27,31 @@ fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
     }
 }
 
+fn split_duration(duration: &str) -> (&str, &str, &str) {
+    let mut end = 0;
+    for c in duration.chars() {
+        if c.is_ascii_digit() {
+            end += c.len_utf8();
+        } else {
+            break;
+        }
+    }
+
+    let (digits, after_digits) = duration.split_at(end);
+    end = 0;
+    for c in after_digits.chars() {
+        if c.is_alphabetic() || c == ' ' {
+            end += c.len_utf8();
+        } else {
+            break;
+        }
+    }
+
+    let (unit, after_unit) = after_digits.split_at(end);
+
+    (digits, unit, after_unit)
+}
+
 /// Seconds in a duration such as `90`, `30s`, `5m`, or `2h`.
 ///
 /// ```
@@ -54,26 +79,7 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     let mut total: u64 = 0;
 
     while !rest.is_empty() {
-        let mut end = 0;
-        for c in rest.chars() {
-            if c.is_ascii_digit() {
-                end += c.len_utf8();
-            } else {
-                break;
-            }
-        }
-
-        let (digits, after_digits) = rest.split_at(end);
-        end = 0;
-        for c in after_digits.chars() {
-            if c.is_alphabetic() || c == ' ' {
-                end += c.len_utf8();
-            } else {
-                break;
-            }
-        }
-
-        let (unit, after_unit) = after_digits.split_at(end);
+        let (digits, unit, after_unit) = split_duration(rest);
 
         if digits.is_empty() {
             return Err(DurationError::MissingNumber);
