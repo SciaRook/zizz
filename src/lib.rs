@@ -1,3 +1,7 @@
+const MINUTE: u64 = 60;
+const HOUR: u64 = 60 * MINUTE;
+const DAY: u64 = 24 * HOUR;
+
 /// Every way a duration can fail to parse
 #[derive(Debug, PartialEq)]
 pub enum DurationError {
@@ -9,6 +13,8 @@ pub enum DurationError {
     UnknownUnit(String),
     /// The duration does not fit in a `u64` number of seconds
     TooLarge,
+    /// A unit is missing
+    MissingUnit,
 }
 
 /// Seconds in a duration such as `90`, `30s`, `5m`, or `2h`.
@@ -28,38 +34,54 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
         return Err(DurationError::Empty);
     }
 
-    let mut end = 0;
-    for c in input.chars() {
-        if c.is_ascii_digit() {
-            end += 1;
-        } else {
-            break;
+    let mut rest = input;
+    let mut total: u64 = 0;
+
+    while !rest.is_empty() {
+        let mut end = 0;
+        for c in rest.chars() {
+            if c.is_ascii_digit() {
+                end += c.len_utf8();
+            } else {
+                break;
+            }
         }
+
+        let (digits, after_digits) = rest.split_at(end);
+        end = 0;
+        for c in after_digits.chars() {
+            if c.is_alphabetic() || c == ' ' {
+                end += c.len_utf8();
+            } else {
+                break;
+            }
+        }
+
+        let (unit, after_unit) = after_digits.split_at(end);
+
+        if digits.is_empty() {
+            return Err(DurationError::MissingNumber);
+        }
+
+        let number = match digits.parse::<u64>() {
+            Ok(n) => n,
+            Err(_) => return Err(DurationError::TooLarge),
+        };
+
+        let mult = match unit.trim() {
+            "" | "s" | "sec" | "secs" | "second" | "seconds" => 1,
+            "m" | "min" | "mins" | "minute" | "minutes" => MINUTE,
+            "h" | "hr" | "hour" | "hours" => HOUR,
+            "d" | "day" | "days" => DAY,
+            other => return Err(DurationError::UnknownUnit(String::from(other))),
+        };
+
+        rest = after_unit;
+        let seconds = number.checked_mul(mult).ok_or(DurationError::TooLarge)?;
+        total = total.checked_add(seconds).ok_or(DurationError::TooLarge)?;
     }
 
-    let (digits, unit) = input.split_at(end);
-
-    if digits.is_empty() {
-        return Err(DurationError::MissingNumber);
-    }
-
-    let number = match digits.parse::<u64>() {
-        Ok(n) => n,
-        Err(_) => return Err(DurationError::TooLarge),
-    };
-
-    let mult = match unit.trim() {
-        "" | "s" | "sec" | "secs" | "second" | "seconds" => 1,
-        "m" | "min" | "mins" | "minute" | "minutes" => 60,
-        "h" | "hr" | "hour" | "hours" => 3600,
-        "d" | "day" | "days" => 86400,
-        other => return Err(DurationError::UnknownUnit(String::from(other))),
-    };
-
-    match number.checked_mul(mult) {
-        Some(result) => Ok(result),
-        None => Err(DurationError::TooLarge),
-    }
+    Ok(total)
 }
 
 #[cfg(test)]
@@ -203,10 +225,56 @@ mod tests {
     }
 
     #[test]
-    fn parse_duration_1_h_30_m_returns_unknown_unit() {
+    fn parse_duration_1_h_30_m_ok() {
+        assert_eq!(parse_duration("1h30m"), Ok(5400));
+    }
+
+    #[test]
+    fn parse_duration_1_h_30_m_15_s_ok() {
+        assert_eq!(parse_duration("1h30m15s"), Ok(5415));
+    }
+
+    #[test]
+    fn parse_duration_1_hour_30_minutes_ok() {
+        assert_eq!(parse_duration("1hour30minutes"), Ok(5400));
+    }
+
+    #[test]
+    fn parse_duration_1_h_space_30_m_ok() {
+        assert_eq!(parse_duration("1h 30m"), Ok(5400));
+    }
+
+    #[test]
+    fn parse_duration_30_m_1_h_ok() {
+        assert_eq!(parse_duration("30m1h"), Ok(5400));
+    }
+
+    #[test]
+    fn parse_duration_1_h_1_h_ok() {
+        assert_eq!(parse_duration("1h1h"), Ok(7200));
+    }
+
+    #[test]
+    fn parse_duration_1_h_30_x_returns_unknown_unit() {
         assert_eq!(
-            parse_duration("1h30m"),
-            Err(DurationError::UnknownUnit(String::from("h30m")))
+            parse_duration("1h30x"),
+            Err(DurationError::UnknownUnit(String::from("x")))
+        );
+    }
+
+    #[test]
+    fn parse_duration_5_é_returns_unknown_unit() {
+        assert_eq!(
+            parse_duration("5é"),
+            Err(DurationError::UnknownUnit(String::from("é")))
+        );
+    }
+
+    #[test]
+    fn parse_duration_u64_max_s_1_s_returns_too_large() {
+        assert_eq!(
+            parse_duration("18446744073709551615s1s"),
+            Err(DurationError::TooLarge)
         );
     }
 
