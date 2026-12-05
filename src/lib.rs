@@ -66,7 +66,7 @@ fn split_duration(duration: &str) -> (&str, &str, &str) {
     (digits, unit, after_unit)
 }
 
-/// Seconds in a duration such as `90`, `30s`, `5m`, or `2h`.
+/// Nanoseconds in a duration such as `90`, `30s`, `5m`, or `2h`.
 ///
 /// ```
 /// use zizz::MINUTE;
@@ -117,8 +117,8 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
 
         rest = after_unit;
         previous = Some(mult);
-        let seconds = number.checked_mul(mult).ok_or(DurationError::TooLarge)?;
-        total = total.checked_add(seconds).ok_or(DurationError::TooLarge)?;
+        let nanoseconds = number.checked_mul(mult).ok_or(DurationError::TooLarge)?;
+        total = total.checked_add(nanoseconds).ok_or(DurationError::TooLarge)?;
     }
 
     Ok(total)
