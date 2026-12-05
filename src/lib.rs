@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn parse_duration_u64_max_s_1_s_returns_too_large() {
         assert_eq!(
-            parse_duration("184467440731s"),
+            parse_duration("18446744073s1s"),
             Err(DurationError::TooLarge)
         );
     }
