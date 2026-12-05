@@ -22,6 +22,8 @@ pub enum DurationError {
     TooLarge,
     /// A unit is missing
     MissingUnit,
+    /// An extra decimalisation was encountered unexpectedly
+    ExtraPoint(String),
 }
 
 impl fmt::Display for DurationError {
@@ -34,6 +36,10 @@ impl fmt::Display for DurationError {
             }
             DurationError::TooLarge => write!(f, "too large, the maximum is about 584 years"),
             DurationError::MissingUnit => write!(f, "a number after seconds needs a unit"),
+            DurationError::ExtraPoint(decimal) => write!(
+                f,
+                "excessive decimalisation \"{decimal:?}\" was encountered"
+            ),
         }
     }
 }
@@ -148,7 +154,7 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
 
         let mult = match unit.trim() {
             "" if after_unit.starts_with('.') => {
-                return Err(DurationError::UnknownUnit(String::from(after_unit)));
+                return Err(DurationError::ExtraPoint(String::from(after_unit)));
             }
             "" => bare_number_unit(previous).ok_or(DurationError::MissingUnit)?,
             "s" | "sec" | "secs" | "second" | "seconds" => SECOND,
@@ -505,7 +511,7 @@ mod tests {
     fn parse_duration_1_dot_5_dot_5_h_returns_unknown_unit() {
         assert_eq!(
             parse_duration("1.5.5h"),
-            Err(DurationError::UnknownUnit(String::from(".5h")))
+            Err(DurationError::ExtraPoint(String::from(".5h")))
         );
     }
 
