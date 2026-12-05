@@ -1,5 +1,6 @@
 use std::env;
 use std::process;
+use std::time::Duration;
 use zizz::parse_duration;
 
 const USAGE: &str = "usage: zizz <duration>";
@@ -45,8 +46,8 @@ fn command(args: &[String]) -> Command {
 }
 
 /// The line zizz prints for a valid duration
-fn describe(seconds: u64) -> String {
-    format!("would sleep for {seconds} seconds")
+fn describe(nanos: u64) -> String {
+    format!("would sleep for {:?}", Duration::from_nanos(nanos))
 }
 
 fn main() {
@@ -72,6 +73,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use zizz::{HOUR, MINUTE, SECOND};
 
     /// Builds an argument list the way `env::args` would
     fn argv(items: &[&str]) -> Vec<String> {
@@ -94,17 +96,20 @@ mod tests {
 
     #[test]
     fn bare_seconds() {
-        assert_eq!(command(&argv(&["zizz", "90"])), Command::Sleep(90));
+        assert_eq!(command(&argv(&["zizz", "90"])), Command::Sleep(90 * SECOND));
     }
 
     #[test]
     fn seconds_with_surrounding_whitespace() {
-        assert_eq!(command(&argv(&["zizz", " 90 "])), Command::Sleep(90));
+        assert_eq!(
+            command(&argv(&["zizz", " 90 "])),
+            Command::Sleep(90 * SECOND)
+        );
     }
 
     #[test]
     fn unit_suffix_gives_expected_output() {
-        assert_eq!(command(&argv(&["zizz", "5m"])), Command::Sleep(300));
+        assert_eq!(command(&argv(&["zizz", "5m"])), Command::Sleep(5 * MINUTE));
     }
 
     #[test]
@@ -132,16 +137,19 @@ mod tests {
     }
 
     #[test]
-    fn largest_u64_is_valid() {
+    fn max_seconds_value_is_valid() {
         assert_eq!(
-            command(&argv(&["zizz", "18446744073709551615"])),
-            Command::Sleep(u64::MAX)
+            command(&argv(&["zizz", "18446744073"])),
+            Command::Sleep(18446744073 * SECOND)
         );
     }
 
     #[test]
     fn compound_duration_is_valid() {
-        assert_eq!(command(&argv(&["zizz", "1h30m"])), Command::Sleep(5400));
+        assert_eq!(
+            command(&argv(&["zizz", "1h30m"])),
+            Command::Sleep(HOUR + 30 * MINUTE)
+        );
     }
 
     #[test]
@@ -156,7 +164,7 @@ mod tests {
 
     #[test]
     fn describe_formats_line() {
-        assert_eq!(describe(90), "would sleep for 90 seconds");
+        assert_eq!(describe(90 * SECOND), "would sleep for 90s");
     }
 
     #[test]

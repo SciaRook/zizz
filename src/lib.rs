@@ -1,6 +1,11 @@
-const MINUTE: u64 = 60;
-const HOUR: u64 = 60 * MINUTE;
-const DAY: u64 = 24 * HOUR;
+/// One second, in nanoseconds
+pub const SECOND: u64 = 1_000_000_000;
+/// One minute, in nanoseconds
+pub const MINUTE: u64 = 60 * SECOND;
+/// One hour, in nanoseconds
+pub const HOUR: u64 = 60 * MINUTE;
+/// One day, in nanoseconds
+pub const DAY: u64 = 24 * HOUR;
 
 /// Every way a duration can fail to parse
 #[derive(Debug, PartialEq)]
@@ -11,7 +16,7 @@ pub enum DurationError {
     MissingNumber,
     ///The text after the number is not a unit zizz knows
     UnknownUnit(String),
-    /// The duration does not fit in a `u64` number of seconds
+    /// The duration does not fit in a `u64` number of nanoseconds
     TooLarge,
     /// A unit is missing
     MissingUnit,
@@ -19,10 +24,10 @@ pub enum DurationError {
 
 fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
     match previous {
-        None => Some(1),
+        None => Some(SECOND),
         Some(DAY) => Some(HOUR),
         Some(HOUR) => Some(MINUTE),
-        Some(MINUTE) => Some(1),
+        Some(MINUTE) => Some(SECOND),
         _ => None,
     }
 }
@@ -64,12 +69,14 @@ fn split_duration(duration: &str) -> (&str, &str, &str) {
 /// Seconds in a duration such as `90`, `30s`, `5m`, or `2h`.
 ///
 /// ```
-/// assert_eq!(zizz::parse_duration("5m"), Ok(300));
+/// use zizz::MINUTE;
+/// assert_eq!(zizz::parse_duration("5m"), Ok(5 * MINUTE));
 /// ```
 ///
 /// You are also able to parse compound durations such as `1h30m`.
 /// ```
-/// assert_eq!(zizz::parse_duration("1h30m"), Ok(5400));
+/// use zizz::{HOUR, MINUTE};
+/// assert_eq!(zizz::parse_duration("1h30m"), Ok(HOUR + 30 * MINUTE));
 /// ```
 ///
 /// Callers must trim their inputs. No leading whitespace is allowed.
@@ -101,7 +108,7 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
 
         let mult = match unit.trim() {
             "" => bare_number_unit(previous).ok_or(DurationError::MissingUnit)?,
-            "s" | "sec" | "secs" | "second" | "seconds" => 1,
+            "s" | "sec" | "secs" | "second" | "seconds" => SECOND,
             "m" | "min" | "mins" | "minute" | "minutes" => MINUTE,
             "h" | "hr" | "hour" | "hours" => HOUR,
             "d" | "day" | "days" => DAY,
@@ -123,7 +130,7 @@ mod tests {
 
     #[test]
     fn parse_duration_90_ok() {
-        assert_eq!(parse_duration("90"), Ok(90));
+        assert_eq!(parse_duration("90"), Ok(90 * SECOND));
     }
 
     #[test]
@@ -133,92 +140,92 @@ mod tests {
 
     #[test]
     fn parse_duration_30_s_ok() {
-        assert_eq!(parse_duration("30s"), Ok(30));
+        assert_eq!(parse_duration("30s"), Ok(30 * SECOND));
     }
 
     #[test]
     fn parse_duration_1_sec_ok() {
-        assert_eq!(parse_duration("1sec"), Ok(1));
+        assert_eq!(parse_duration("1sec"), Ok(SECOND));
     }
 
     #[test]
     fn parse_duration_2_secs_ok() {
-        assert_eq!(parse_duration("2secs"), Ok(2));
+        assert_eq!(parse_duration("2secs"), Ok(2 * SECOND));
     }
 
     #[test]
     fn parse_duration_1_second_ok() {
-        assert_eq!(parse_duration("1second"), Ok(1));
+        assert_eq!(parse_duration("1second"), Ok(SECOND));
     }
 
     #[test]
     fn parse_duration_2_seconds_ok() {
-        assert_eq!(parse_duration("2seconds"), Ok(2));
+        assert_eq!(parse_duration("2seconds"), Ok(2 * SECOND));
     }
 
     #[test]
     fn parse_duration_5_m_ok() {
-        assert_eq!(parse_duration("5m"), Ok(300));
+        assert_eq!(parse_duration("5m"), Ok(5 * MINUTE));
     }
 
     #[test]
     fn parse_duration_1_min_ok() {
-        assert_eq!(parse_duration("1min"), Ok(60));
+        assert_eq!(parse_duration("1min"), Ok(MINUTE));
     }
 
     #[test]
     fn parse_duration_2_mins_ok() {
-        assert_eq!(parse_duration("2mins"), Ok(120));
+        assert_eq!(parse_duration("2mins"), Ok(2 * MINUTE));
     }
 
     #[test]
     fn parse_duration_1_minute_ok() {
-        assert_eq!(parse_duration("1minute"), Ok(60));
+        assert_eq!(parse_duration("1minute"), Ok(MINUTE));
     }
 
     #[test]
     fn parse_duration_2_minutes_ok() {
-        assert_eq!(parse_duration("2minutes"), Ok(120));
+        assert_eq!(parse_duration("2minutes"), Ok(2 * MINUTE));
     }
 
     #[test]
     fn parse_duration_5_space_m_ok() {
-        assert_eq!(parse_duration("5 m"), Ok(300));
+        assert_eq!(parse_duration("5 m"), Ok(5 * MINUTE));
     }
 
     #[test]
     fn parse_duration_2_h_ok() {
-        assert_eq!(parse_duration("2h"), Ok(7200));
+        assert_eq!(parse_duration("2h"), Ok(2 * HOUR));
     }
 
     #[test]
     fn parse_duration_1_hr_ok() {
-        assert_eq!(parse_duration("1hr"), Ok(3600));
+        assert_eq!(parse_duration("1hr"), Ok(HOUR));
     }
 
     #[test]
     fn parse_duration_1_hour_ok() {
-        assert_eq!(parse_duration("1hour"), Ok(3600));
+        assert_eq!(parse_duration("1hour"), Ok(HOUR));
     }
 
     #[test]
     fn parse_duration_2_hours_ok() {
-        assert_eq!(parse_duration("2hours"), Ok(7200));
+        assert_eq!(parse_duration("2hours"), Ok(2 * HOUR));
     }
 
     #[test]
     fn parse_duration_5_d_ok() {
-        assert_eq!(parse_duration("5d"), Ok(432000));
+        assert_eq!(parse_duration("5d"), Ok(5 * DAY));
     }
 
     #[test]
     fn parse_duration_1_day_ok() {
-        assert_eq!(parse_duration("1day"), Ok(86400));
+        assert_eq!(parse_duration("1day"), Ok(DAY));
     }
 
     #[test]
     fn parse_duration_2_days_ok() {
-        assert_eq!(parse_duration("2days"), Ok(172800));
+        assert_eq!(parse_duration("2days"), Ok(2 * DAY));
     }
 
     #[test]
@@ -259,52 +266,58 @@ mod tests {
 
     #[test]
     fn parse_duration_1_h_30_ok() {
-        assert_eq!(parse_duration("1h30"), Ok(5400));
+        assert_eq!(parse_duration("1h30"), Ok(HOUR + 30 * MINUTE));
     }
 
     #[test]
     fn parse_duration_1_h_30_m_ok() {
-        assert_eq!(parse_duration("1h30m"), Ok(5400));
+        assert_eq!(parse_duration("1h30m"), Ok(HOUR + 30 * MINUTE));
     }
 
     #[test]
     fn parse_duration_1_h_30_m_15_s_ok() {
-        assert_eq!(parse_duration("1h30m15s"), Ok(5415));
+        assert_eq!(
+            parse_duration("1h30m15s"),
+            Ok(HOUR + 30 * MINUTE + 15 * SECOND)
+        );
     }
 
     #[test]
     fn parse_duration_1_hour_30_minutes_ok() {
-        assert_eq!(parse_duration("1hour30minutes"), Ok(5400));
+        assert_eq!(parse_duration("1hour30minutes"), Ok(HOUR + 30 * MINUTE));
     }
 
     #[test]
     fn parse_duration_1_h_space_30_m_ok() {
-        assert_eq!(parse_duration("1h 30m"), Ok(5400));
+        assert_eq!(parse_duration("1h 30m"), Ok(HOUR + 30 * MINUTE));
     }
 
     #[test]
     fn parse_duration_30_m_1_h_ok() {
-        assert_eq!(parse_duration("30m1h"), Ok(5400));
+        assert_eq!(parse_duration("30m1h"), Ok(30 * MINUTE + HOUR));
     }
 
     #[test]
     fn parse_duration_1_h_1_h_ok() {
-        assert_eq!(parse_duration("1h1h"), Ok(7200));
+        assert_eq!(parse_duration("1h1h"), Ok(HOUR + HOUR));
     }
 
     #[test]
     fn parse_duration_1_d_12_ok() {
-        assert_eq!(parse_duration("1d12"), Ok(129600));
+        assert_eq!(parse_duration("1d12"), Ok(DAY + 12 * HOUR));
     }
 
     #[test]
     fn parse_duration_1_h_30_m_15_ok() {
-        assert_eq!(parse_duration("1h30m15"), Ok(5415));
+        assert_eq!(
+            parse_duration("1h30m15"),
+            Ok(HOUR + 30 * MINUTE + 15 * SECOND)
+        );
     }
 
     #[test]
     fn parse_duration_1_h_space_30_ok() {
-        assert_eq!(parse_duration("1h 30"), Ok(5400));
+        assert_eq!(parse_duration("1h 30"), Ok(HOUR + 30 * MINUTE));
     }
 
     #[test]
@@ -336,7 +349,7 @@ mod tests {
     #[test]
     fn parse_duration_u64_max_s_1_s_returns_too_large() {
         assert_eq!(
-            parse_duration("18446744073709551615s1s"),
+            parse_duration("184467440731s"),
             Err(DurationError::TooLarge)
         );
     }
@@ -350,8 +363,21 @@ mod tests {
     }
 
     #[test]
-    fn parse_duration_u64_max_ok() {
-        assert_eq!(parse_duration("18446744073709551615"), Ok(u64::MAX));
+    fn parse_duration_max_seconds_ok() {
+        assert_eq!(parse_duration("18446744073"), Ok(18446744073 * SECOND));
+    }
+
+    #[test]
+    fn parse_duration_max_seconds_plus_one_returns_too_large() {
+        assert_eq!(parse_duration("18446744074"), Err(DurationError::TooLarge));
+    }
+
+    #[test]
+    fn parse_duration_u64_max_returns_too_large() {
+        assert_eq!(
+            parse_duration("18446744073709551615"),
+            Err(DurationError::TooLarge)
+        );
     }
 
     #[test]
