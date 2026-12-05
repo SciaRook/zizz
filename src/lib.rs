@@ -12,7 +12,7 @@ pub const DAY: u64 = 24 * HOUR;
 pub enum DurationError {
     /// The input was empty
     Empty,
-    /// The input did not start with a digit
+    /// There is no number where one was expected
     MissingNumber,
     ///The text after the number is not a unit zizz knows
     UnknownUnit(String),
@@ -113,15 +113,15 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     let mut total: u64 = 0;
 
     while !rest.is_empty() {
-        let (digits, unit, after_unit) = split_duration(rest);
+        let (number, unit, after_unit) = split_duration(rest);
 
-        if digits.is_empty() || digits == "." {
+        if number.is_empty() || number == "." {
             return Err(DurationError::MissingNumber);
         }
 
-        let (whole, fraction) = match digits.split_once(".") {
+        let (whole, fraction) = match number.split_once(".") {
             Some((before, after)) => (before, after),
-            None => (digits, ""),
+            None => (number, ""),
         };
 
         let whole_number = match whole.parse::<u64>() {
