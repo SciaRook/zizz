@@ -27,6 +27,15 @@ fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
     }
 }
 
+/// Split a duration string into its constituent parts.
+///
+/// # Arguments
+///
+/// * `duration` - The duration string to parse, such as `1h30m`.
+///
+/// # Returns
+///
+/// * (&str, &str, &str) - A tuple containing digits (`1`), unit (`h`), and after_units (`30m`).
 fn split_duration(duration: &str) -> (&str, &str, &str) {
     let mut end = 0;
     for c in duration.chars() {
@@ -351,5 +360,10 @@ mod tests {
             parse_duration("18446744073709551615m"),
             Err(DurationError::TooLarge)
         );
+    }
+
+    #[test]
+    fn split_duration_returns_expected_value() {
+        assert_eq!(split_duration("1h30m"), ("1", "h", "30m"));
     }
 }
