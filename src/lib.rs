@@ -391,8 +391,8 @@ mod tests {
     #[test]
     fn parse_duration_5_emoji_returns_unknown_unit() {
         assert_eq!(
-            parse_duration("5�"),
-            Err(DurationError::UnknownUnit(String::from("�")))
+            parse_duration("5\u{1F642}"),
+            Err(DurationError::UnknownUnit(String::from("\u{1F642}")))
         );
     }
 
