@@ -32,13 +32,13 @@ impl fmt::Display for DurationError {
             DurationError::Empty => write!(f, "the duration is empty"),
             DurationError::MissingNumber => write!(f, "expected a number"),
             DurationError::UnknownUnit(unit) => {
-                write!(f, "unknown unit \"{unit:?}\", expected s, m, h or d")
+                write!(f, "unknown unit {unit:?}, expected s, m, h or d")
             }
             DurationError::TooLarge => write!(f, "too large, the maximum is about 584 years"),
             DurationError::MissingUnit => write!(f, "a number after seconds needs a unit"),
             DurationError::ExtraPoint(decimal) => write!(
                 f,
-                "excessive decimalisation \"{decimal:?}\" was encountered"
+                "excessive decimalisation {decimal:?} was encountered"
             ),
         }
     }
@@ -539,5 +539,21 @@ mod tests {
     #[test]
     fn split_duration_1_dot_5_h_30_m_returns_tuple_with_correctly_parsed_values() {
         assert_eq!(split_duration("1.5h30m"), ("1.5", "h", "30m"));
+    }
+
+    #[test]
+    fn unknown_unit_message_quotes_the_unit() {
+        assert_eq!(
+            DurationError::UnknownUnit(String::from("x")).to_string(),
+            "unknown unit \"x\", expected s, m, h or d"
+        )
+    }
+
+    #[test]
+    fn unknown_unit_message_escapes_a_tab() {
+        assert_eq!(
+            DurationError::UnknownUnit(String::from("x\ty")).to_string(),
+            "unknown unit \"x\\ty\", expected s, m, h or d"
+        );
     }
 }
