@@ -36,10 +36,9 @@ impl fmt::Display for DurationError {
             }
             DurationError::TooLarge => write!(f, "too large, the maximum is about 584 years"),
             DurationError::MissingUnit => write!(f, "a number after seconds needs a unit"),
-            DurationError::ExtraPoint(decimal) => write!(
-                f,
-                "excessive decimalisation {decimal:?} was encountered"
-            ),
+            DurationError::ExtraPoint(decimal) => {
+                write!(f, "excessive decimalisation {decimal:?} was encountered")
+            }
         }
     }
 }
@@ -542,6 +541,19 @@ mod tests {
     }
 
     #[test]
+    fn empty_message_returns_correct_output() {
+        assert_eq!(DurationError::Empty.to_string(), "the duration is empty");
+    }
+
+    #[test]
+    fn missing_number_message_returns_correct_output() {
+        assert_eq!(
+            DurationError::MissingNumber.to_string(),
+            "expected a number"
+        );
+    }
+
+    #[test]
     fn unknown_unit_message_quotes_the_unit() {
         assert_eq!(
             DurationError::UnknownUnit(String::from("x")).to_string(),
@@ -554,6 +566,30 @@ mod tests {
         assert_eq!(
             DurationError::UnknownUnit(String::from("x\ty")).to_string(),
             "unknown unit \"x\\ty\", expected s, m, h or d"
+        );
+    }
+
+    #[test]
+    fn too_large_message_returns_correct_output() {
+        assert_eq!(
+            DurationError::TooLarge.to_string(),
+            "too large, the maximum is about 584 years"
+        );
+    }
+
+    #[test]
+    fn missing_unit_message_returns_correct_output() {
+        assert_eq!(
+            DurationError::MissingUnit.to_string(),
+            "a number after seconds needs a unit"
+        );
+    }
+
+    #[test]
+    fn extra_point_message_returns_correct_output() {
+        assert_eq!(
+            DurationError::ExtraPoint(String::from(".5h")).to_string(),
+            "excessive decimalisation \".5h\" was encountered"
         );
     }
 }
