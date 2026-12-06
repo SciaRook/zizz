@@ -76,10 +76,9 @@ pub fn sleep_until(deadline: Instant, tick: Duration) {
 
         if remaining_time.is_zero() {
             return;
-        } else {
-            let min_remaining_time = remaining_time.min(tick);
-            thread::sleep(min_remaining_time);
         }
+
+        thread::sleep(remaining_time.min(tick));
     }
 }
 
