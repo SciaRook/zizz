@@ -163,6 +163,33 @@ pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
     }
 }
 
+/// Parse a date from `input`, written `YYYY-MM-DD`, such as `2026-12-24`
+fn parse_date(input: &str) -> Option<civil::Date> {
+    let date_parts: Vec<&str> = input.split('-').collect();
+
+    match date_parts[..] {
+        [year, month, day]
+            if is_digits(year, 4..=4) && is_digits(month, 2..=2) && is_digits(day, 2..=2) =>
+        {
+            let year = year.parse().ok()?;
+            let month = month.parse().ok()?;
+            let day = day.parse().ok()?;
+
+            civil::Date::new(year, month, day).ok()
+        }
+        _ => None,
+    }
+}
+
+/// The datetime in `input`, written `YYYY-MM-DDTHH:MM` or
+/// `YYYY-MM-DDTHH:MM:SS, such as `2026-06-12T22:00`.
+pub fn parse_date_time(input: &str) -> Option<civil::DateTime> {
+    let (date, time) = input.split_once('T')?;
+    let date = parse_date(date)?;
+    let time = parse_clock_time(time)?;
+    Some(date.to_datetime(time))
+}
+
 /// Split a duration string into its constituent parts.
 ///
 /// # Arguments
@@ -879,5 +906,60 @@ mod tests {
             until_clock_time(&now, time("01:45")).unwrap(),
             Duration::from_secs(25 * 60)
         );
+    }
+
+    #[test]
+    fn date_times_that_parse() {
+        for input in [
+            ("2026-12-24T08:00", civil::date(2026, 12, 24).at(8, 0, 0, 0)),
+            ("2026-12-24T8:00", civil::date(2026, 12, 24).at(8, 0, 0, 0)),
+            (
+                "2026-12-24T08:30",
+                civil::date(2026, 12, 24).at(8, 30, 0, 0),
+            ),
+            (
+                "2026-12-24T08:30:15",
+                civil::date(2026, 12, 24).at(8, 30, 15, 0),
+            ),
+            ("2028-02-29T08:00", civil::date(2028, 2, 29).at(8, 0, 0, 0)),
+        ] {
+            assert_eq!(parse_date_time(input.0), Some(input.1), "input: {input:?}");
+        }
+    }
+
+    #[test]
+    fn date_times_that_do_not_parse() {
+        for input in [
+            "2026-12-2408:00",
+            "2026-12-24 08:00",
+            "2026-12-24t08:00",
+            "2026-12-24TT08:00",
+            "20262-12-24T08:00",
+            "226-12-24T08:00",
+            "26-12-24T08:00",
+            "6-12-24T08:00",
+            "0-12-24T08:00",
+            "2026-1-24T08:00",
+            "2026-13-24T08:00",
+            "2026-00-24T08:00",
+            "2026-12-4T08:00",
+            "2026-12-32T08:00",
+            "2026-12-00T08:00",
+            "+2026-12-24T08:00",
+            "2026-+12-24T08:00",
+            "2026-12-+24T08:00",
+            "2026-12s24T08:00",
+            "2026-02-29T08:00",
+            "2026-12-24T",
+            "2026-12-24T24:00",
+            "2026-12-24T08:00+01:00",
+            "2026-12-24T08:00Z",
+            "2026-12-24T25:00",
+            "2026-12-24T08:60",
+            "2026-12-24T-08:00",
+            "2026-12-24T+08:00",
+        ] {
+            assert_eq!(parse_date_time(input), None, "input: {input:?}");
+        }
     }
 }
