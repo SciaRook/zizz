@@ -1,8 +1,7 @@
 use std::env;
 use std::process::ExitCode;
-use std::thread;
-use std::time::Duration;
-use zizz::{DurationError, parse_duration};
+use std::time::{Duration, Instant};
+use zizz::{DurationError, parse_duration, sleep_until};
 
 const USAGE: &str = "usage: zizz [--dry-run] <duration>";
 
@@ -74,6 +73,9 @@ fn describe(nanos: u64) -> String {
 }
 
 fn main() -> ExitCode {
+    /// How often zizz wakes up while sleeping
+    const TICK: Duration = Duration::from_millis(50);
+
     let args: Vec<String> = env::args().collect();
 
     match command(&args) {
@@ -86,7 +88,8 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Sleep(nanos) => {
-            thread::sleep(Duration::from_nanos(nanos));
+            let deadline = Instant::now() + Duration::from_nanos(nanos);
+            sleep_until(deadline, TICK);
             ExitCode::SUCCESS
         }
         Command::Usage => {
