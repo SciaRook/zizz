@@ -1,6 +1,7 @@
 use jiff::tz::AmbiguousOffset;
 use jiff::{ZonedDateTime, civil};
 use std::fmt;
+use std::ops::RangeInclusive;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -132,20 +133,14 @@ fn when_clock_shows(
     }
 }
 
+/// Whether `part` is only ASCII digits, with a length in `lengths`
+fn is_digits(part: &str, lengths: RangeInclusive<usize>) -> bool {
+    lengths.contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit())
+}
+
 /// Check lengths and chars of time inputs
 fn valid_time_parts(hour: &str, minute: &str, second: &str) -> bool {
-    if !(1..=2).contains(&hour.len()) || minute.len() != 2 || second.len() != 2 {
-        return false;
-    }
-
-    if !hour.chars().all(|c| c.is_ascii_digit())
-        || !minute.chars().all(|c| c.is_ascii_digit())
-        || !second.chars().all(|c| c.is_ascii_digit())
-    {
-        return false;
-    }
-
-    true
+    is_digits(hour, 1..=2) && is_digits(minute, 2..=2) && is_digits(second, 2..=2)
 }
 
 /// The time of day in `input`, written `H:MM` or `HH:MM` or `HH:MM:SS`, such as `9:05` or `14:30` or `23:59:59`.
