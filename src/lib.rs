@@ -862,4 +862,16 @@ mod tests {
             Duration::from_secs(3600)
         );
     }
+
+    // Because Lord Howe Island wants to be sooooo special zizz has to test this edge case too
+    #[test]
+    fn fold_30_min_lord_howe_timezone() {
+        let now = "2027-04-04T01:50+11:00[Australia/Lord_Howe]"
+            .parse()
+            .unwrap();
+        assert_eq!(
+            until_clock_time(&now, time("01:45")).unwrap(),
+            Duration::from_secs(25 * 60)
+        );
+    }
 }
