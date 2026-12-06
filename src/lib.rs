@@ -125,6 +125,8 @@ fn when_clock_shows(
                 ambig_target.later()
             }
         }
+        // The target wall clock time was skipped when clocks jumped forward.
+        // `.compatible()` shifts forward by the gap's duration, e.g. 02:30 -> 03:30
         AmbiguousOffset::Gap { .. } => ambig_target.compatible(),
         AmbiguousOffset::Unambiguous { .. } => ambig_target.unambiguous(),
     }
@@ -860,6 +862,15 @@ mod tests {
         assert_eq!(
             until_clock_time(&now, time("02:30")).unwrap(),
             Duration::from_secs(3600)
+        );
+    }
+
+    #[test]
+    fn gap_before_jump_wakes_at_transition() {
+        let now = brussels("2026-03-29T01:50+01:00");
+        assert_eq!(
+            until_clock_time(&now, time("02:30")).unwrap(),
+            Duration::from_secs(40 * 60)
         );
     }
 
