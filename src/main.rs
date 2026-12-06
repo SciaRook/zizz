@@ -36,7 +36,8 @@ fn is_dry_run_flag(arg: &str) -> bool {
 
 /// The command for a duration argument, or why it is invalid
 fn duration_command(arg: &str, dry_run: bool) -> Command {
-    match parse_duration(arg) {
+    let time_val = arg.trim();
+    match parse_duration(time_val) {
         Ok(nanos) if dry_run => Command::DryRun(nanos),
         Ok(nanos) => Command::Sleep(nanos),
         Err(error) => Command::InvalidDuration(arg.to_string(), error),
@@ -53,15 +54,13 @@ fn command(args: &[String]) -> Command {
             } else if is_dry_run_flag(arg) {
                 Command::Usage
             } else {
-                let time_val = arg.trim();
-                duration_command(time_val, false)
+                duration_command(arg, false)
             }
         }
 
         // `zizz --dry-run 5m`
         (Some(dry_run_arg), Some(arg), None) if is_dry_run_flag(dry_run_arg) => {
-            let time_val = arg.trim();
-            duration_command(time_val, true)
+            duration_command(arg, true)
         }
 
         // Anything else
