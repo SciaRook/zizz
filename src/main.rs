@@ -50,6 +50,8 @@ fn command(args: &[String]) -> Command {
             // `zizz --help` or `zizz 5m`
             if let Some(cmd) = flag(arg) {
                 cmd
+            } else if is_dry_run_flag(arg) {
+                Command::Usage
             } else {
                 let time_val = arg.trim();
                 duration_command(time_val, false)
@@ -250,11 +252,8 @@ mod tests {
     }
 
     #[test]
-    fn dry_run_with_no_duration_returns_invalid_duration() {
-        assert_eq!(
-            command(&argv(&["zizz", "--dry-run"])),
-            Command::InvalidDuration(String::from("--dry-run"), DurationError::MissingNumber)
-        );
+    fn dry_run_with_no_duration_returns_usage() {
+        assert_eq!(command(&argv(&["zizz", "--dry-run"])), Command::Usage);
     }
 
     #[test]
