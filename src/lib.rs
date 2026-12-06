@@ -104,10 +104,10 @@ pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Dura
 }
 
 /// Check lengths and chars of time inputs
-fn check_time_inputs(hour: &str, minute: &str, second: &str) -> bool {
-    if !matches!(hour.len(), 1 | 2) || !matches!(minute.len(), 2) || !matches!(second.len(), 2) {
+fn valid_time_parts(hour: &str, minute: &str, second: &str) -> bool {
+    if !(1..=2).contains(&hour.len()) || minute.len() != 2 || second.len() != 2 {
         return false;
-    };
+    }
 
     if !hour.chars().all(|c| c.is_ascii_digit())
         || !minute.chars().all(|c| c.is_ascii_digit())
@@ -119,17 +119,17 @@ fn check_time_inputs(hour: &str, minute: &str, second: &str) -> bool {
     true
 }
 
-/// The time of day in `input`, written `H:MM` or `HH:MM`, such as `9:05` or `14:30`.
+/// The time of day in `input`, written `H:MM` or `HH:MM` or `HH:MM:SS`, such as `9:05` or `14:30` or `23:59:59`.
 pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
     let time_inputs: Vec<&str> = input.split(":").collect();
 
     match time_inputs[..] {
-        [hour, minute] if check_time_inputs(hour, minute, "00") => {
+        [hour, minute] if valid_time_parts(hour, minute, "00") => {
             let hour = hour.parse().ok()?;
             let minute = minute.parse().ok()?;
             civil::Time::new(hour, minute, 0, 0).ok()
         }
-        [hour, minute, second] if check_time_inputs(hour, minute, second) => {
+        [hour, minute, second] if valid_time_parts(hour, minute, second) => {
             let hour = hour.parse().ok()?;
             let minute = minute.parse().ok()?;
             let second = second.parse().ok()?;
