@@ -46,31 +46,33 @@ fn is_dry_run_flag(arg: &str) -> bool {
 }
 
 /// The command for a clock time argument, or why it is invalid
-fn clock_time_command(arg: &str, dry_run: bool) -> Command {
+fn parse_clock_wait(arg: &str) -> Result<Wait, Command> {
     let time_val = arg.trim();
-    match parse_clock_time(time_val) {
-        Some(time) if dry_run => Command::DryRun(Wait::Until(time)),
-        Some(time) => Command::Sleep(Wait::Until(time)),
-        None => Command::InvalidClockTime(time_val.to_string()),
-    }
+    parse_clock_time(time_val)
+        .map(Wait::Until)
+        .ok_or_else(|| Command::InvalidClockTime(time_val.to_string()))
 }
 
 /// The command for a duration argument, or why it is invalid
-fn duration_command(arg: &str, dry_run: bool) -> Command {
+fn parse_duration_wait(arg: &str) -> Result<Wait, Command> {
     let time_val = arg.trim();
-    match parse_duration(time_val) {
-        Ok(nanos) if dry_run => Command::DryRun(Wait::For(nanos)),
-        Ok(nanos) => Command::Sleep(Wait::For(nanos)),
-        Err(error) => Command::InvalidDuration(time_val.to_string(), error),
-    }
+    parse_duration(time_val)
+        .map(Wait::For)
+        .map_err(|error| Command::InvalidDuration(time_val.to_string(), error))
 }
 
 /// The command for what to wait for
 fn wait_command(arg: &str, dry_run: bool) -> Command {
-    if arg.contains(":") {
-        clock_time_command(arg, dry_run)
+    let parsed = if arg.contains(':') {
+        parse_clock_wait(arg)
     } else {
-        duration_command(arg, dry_run)
+        parse_duration_wait(arg)
+    };
+
+    match parsed {
+        Ok(wait) if dry_run => Command::DryRun(wait),
+        Ok(wait) => Command::Sleep(wait),
+        Err(err) => err,
     }
 }
 
