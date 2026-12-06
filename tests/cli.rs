@@ -24,9 +24,10 @@ fn no_arguments_exits_with_2() {
 #[test]
 fn running_0_dot_2_s_sleeps() {
     let start = Instant::now();
-    let _output = zizz(&["0.2s"]);
+    let output = zizz(&["0.2s"]);
     let elapsed = start.elapsed();
     assert!(elapsed >= Duration::from_millis(200));
+    assert_eq!(output.status.code(), Some(0));
 }
 
 #[test]
