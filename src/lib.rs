@@ -182,7 +182,7 @@ fn parse_date(input: &str) -> Option<civil::Date> {
 }
 
 /// The datetime in `input`, written `YYYY-MM-DDTHH:MM` or
-/// `YYYY-MM-DDTHH:MM:SS, such as `2026-06-12T22:00`.
+/// `YYYY-MM-DDTHH:MM:SS`, such as `2026-06-12T22:00`.
 ///
 /// ```
 /// use jiff::civil;
@@ -894,7 +894,7 @@ mod tests {
     }
 
     #[test]
-    fn gap_before_jump_wakes_at_transition() {
+    fn gap_before_jump_wakes_at_03_30() {
         let now = brussels("2026-03-29T01:50+01:00");
         assert_eq!(
             until_clock_time(&now, time("02:30")).unwrap(),
@@ -964,6 +964,9 @@ mod tests {
             "2026-12-24T08:60",
             "2026-12-24T-08:00",
             "2026-12-24T+08:00",
+            "02026-12-24T08:00",
+            "2026-012-24T08:00",
+            "2026-12-024T08:00",
         ] {
             assert_eq!(parse_date_time(input), None, "input: {input:?}");
         }
