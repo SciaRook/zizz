@@ -1,5 +1,6 @@
 use std::env;
 use std::process::ExitCode;
+use std::thread;
 use std::time::Duration;
 use zizz::{DurationError, parse_duration};
 
@@ -84,7 +85,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Sleep(nanos) => {
-            println!("{}", describe(nanos));
+            thread::sleep(Duration::from_nanos(nanos));
             ExitCode::SUCCESS
         }
         Command::Usage => {

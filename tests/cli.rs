@@ -1,4 +1,5 @@
 use std::process::{Command, Output};
+use std::time::{Duration, Instant};
 
 /// Runs the zizz binary that cargo built for this test run
 fn zizz(args: &[&str]) -> Output {
@@ -21,9 +22,24 @@ fn no_arguments_exits_with_2() {
 }
 
 #[test]
-fn running_5_m_exits_with_0() {
-    let output = zizz(&["5m"]);
+fn running_0_dot_2_s_sleeps() {
+    let start = Instant::now();
+    let _output = zizz(&["0.2s"]);
+    let elapsed = start.elapsed();
+    assert!(elapsed >= Duration::from_millis(200));
+}
+
+#[test]
+fn dry_running_5_m_exits_with_0() {
+    let output = zizz(&["--dry-run", "5m"]);
     assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn dry_running_5_m_prints_sleep_description() {
+    let output = zizz(&["--dry-run", "5m"]);
+    let stdout_str = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(stdout_str, "would sleep for 300s\n");
 }
 
 #[test]
