@@ -40,7 +40,7 @@ fn duration_command(arg: &str, dry_run: bool) -> Command {
     match parse_duration(time_val) {
         Ok(nanos) if dry_run => Command::DryRun(nanos),
         Ok(nanos) => Command::Sleep(nanos),
-        Err(error) => Command::InvalidDuration(arg.to_string(), error),
+        Err(error) => Command::InvalidDuration(time_val.to_string(), error),
     }
 }
 
@@ -147,10 +147,21 @@ mod tests {
     }
 
     #[test]
-    fn negative_is_invalid() {
+    fn negative_duration_returns_invalid_duration() {
         assert_eq!(
             command(&argv(&["zizz", "-90"])),
             Command::InvalidDuration(String::from("-90"), DurationError::MissingNumber)
+        );
+    }
+
+    #[test]
+    fn invalid_duration_error_strips_whitespace() {
+        assert_eq!(
+            command(&argv(&["zizz", " 5x "])),
+            Command::InvalidDuration(
+                String::from("5x"),
+                DurationError::UnknownUnit(String::from("x"))
+            )
         );
     }
 
