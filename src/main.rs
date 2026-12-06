@@ -8,10 +8,16 @@ const TICK: Duration = Duration::from_millis(50);
 const USAGE: &str = "usage: zizz [--dry-run] <duration>";
 
 #[derive(Debug, PartialEq)]
+enum Wait {
+    /// A number of nanoseconds, from `zizz 5m`
+    For(u64),
+}
+
+#[derive(Debug, PartialEq)]
 enum Command {
     Version,
-    DryRun(u64),
-    Sleep(u64),
+    DryRun(Wait),
+    Sleep(Wait),
     Usage,
     InvalidDuration(String, DurationError),
     Help,
@@ -39,8 +45,8 @@ fn is_dry_run_flag(arg: &str) -> bool {
 fn duration_command(arg: &str, dry_run: bool) -> Command {
     let time_val = arg.trim();
     match parse_duration(time_val) {
-        Ok(nanos) if dry_run => Command::DryRun(nanos),
-        Ok(nanos) => Command::Sleep(nanos),
+        Ok(nanos) if dry_run => Command::DryRun(Wait::For(nanos)),
+        Ok(nanos) => Command::Sleep(Wait::For(nanos)),
         Err(error) => Command::InvalidDuration(time_val.to_string(), error),
     }
 }
@@ -82,11 +88,11 @@ fn main() -> ExitCode {
             println!("{}", banner());
             ExitCode::SUCCESS
         }
-        Command::DryRun(nanos) => {
+        Command::DryRun(Wait::For(nanos)) => {
             println!("{}", describe(nanos));
             ExitCode::SUCCESS
         }
-        Command::Sleep(nanos) => {
+        Command::Sleep(Wait::For(nanos)) => {
             let deadline = Instant::now() + Duration::from_nanos(nanos);
             sleep_until(deadline, TICK);
             ExitCode::SUCCESS
@@ -132,20 +138,26 @@ mod tests {
 
     #[test]
     fn bare_seconds() {
-        assert_eq!(command(&argv(&["zizz", "90"])), Command::Sleep(90 * SECOND));
+        assert_eq!(
+            command(&argv(&["zizz", "90"])),
+            Command::Sleep(Wait::For(90 * SECOND))
+        );
     }
 
     #[test]
     fn seconds_with_surrounding_whitespace() {
         assert_eq!(
             command(&argv(&["zizz", " 90 "])),
-            Command::Sleep(90 * SECOND)
+            Command::Sleep(Wait::For(90 * SECOND))
         );
     }
 
     #[test]
     fn unit_suffix_gives_expected_output() {
-        assert_eq!(command(&argv(&["zizz", "5m"])), Command::Sleep(5 * MINUTE));
+        assert_eq!(
+            command(&argv(&["zizz", "5m"])),
+            Command::Sleep(Wait::For(5 * MINUTE))
+        );
     }
 
     #[test]
@@ -190,7 +202,7 @@ mod tests {
     fn max_seconds_value_is_valid() {
         assert_eq!(
             command(&argv(&["zizz", "18446744073"])),
-            Command::Sleep(18446744073 * SECOND)
+            Command::Sleep(Wait::For(18446744073 * SECOND))
         );
     }
 
@@ -198,7 +210,7 @@ mod tests {
     fn compound_duration_is_valid() {
         assert_eq!(
             command(&argv(&["zizz", "1h30m"])),
-            Command::Sleep(HOUR + 30 * MINUTE)
+            Command::Sleep(Wait::For(HOUR + 30 * MINUTE))
         );
     }
 
@@ -206,7 +218,7 @@ mod tests {
     fn decimalised_duration_is_valid() {
         assert_eq!(
             command(&argv(&["zizz", "1.5h"])),
-            Command::Sleep(HOUR + 30 * MINUTE)
+            Command::Sleep(Wait::For(HOUR + 30 * MINUTE))
         );
     }
 
@@ -235,7 +247,7 @@ mod tests {
     fn dry_run_5_m_ok() {
         assert_eq!(
             command(&argv(&["zizz", "--dry-run", "5m"])),
-            Command::DryRun(5 * MINUTE)
+            Command::DryRun(Wait::For(5 * MINUTE))
         );
     }
 
