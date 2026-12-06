@@ -105,7 +105,7 @@ pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Dura
 
 /// Check lengths and chars of time inputs
 fn check_time_inputs(hour: &str, minute: &str, second: &str) -> bool {
-    if !matches!(hour.len(), 1 | 2) || !matches!(minute.len(), 2) || !matches!(minute.len(), 2) {
+    if !matches!(hour.len(), 1 | 2) || !matches!(minute.len(), 2) || !matches!(second.len(), 2) {
         return false;
     };
 
@@ -124,7 +124,7 @@ pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
     let time_inputs: Vec<&str> = input.split(":").collect();
 
     match time_inputs[..] {
-        [hour, minute] if check_time_inputs(hour, minute, "0") => {
+        [hour, minute] if check_time_inputs(hour, minute, "00") => {
             let hour = hour.parse().ok()?;
             let minute = minute.parse().ok()?;
             civil::Time::new(hour, minute, 0, 0).ok()
@@ -773,6 +773,10 @@ mod tests {
             "14::15",
             "14:30:+15",
             "14:30:-15",
+            "14:30:5",
+            "14:30:005",
+            "14:30:",
+            "14:30:15:00",
             "",
             "\u{0665}:30",
         ] {
