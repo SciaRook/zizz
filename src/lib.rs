@@ -183,6 +183,12 @@ fn parse_date(input: &str) -> Option<civil::Date> {
 
 /// The datetime in `input`, written `YYYY-MM-DDTHH:MM` or
 /// `YYYY-MM-DDTHH:MM:SS, such as `2026-06-12T22:00`.
+///
+/// ```
+/// use jiff::civil;
+/// use zizz::parse_date_time;
+/// assert_eq!(parse_date_time("2026-12-24T08:00"), Some(civil::date(2026, 12, 24).at(8, 0, 0, 0)));
+/// ```
 pub fn parse_date_time(input: &str) -> Option<civil::DateTime> {
     let (date, time) = input.split_once('T')?;
     let date = parse_date(date)?;
