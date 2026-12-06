@@ -1,4 +1,6 @@
 use std::fmt;
+use std::thread;
+use std::time::{Duration, Instant};
 
 /// One second, in nanoseconds
 pub const SECOND: u64 = 1_000_000_000;
@@ -65,6 +67,20 @@ fn fraction_nanos(fraction: &str, mult: u64) -> u64 {
     }
 
     nanos
+}
+
+/// Sleeps until `deadline`, waking up at least once every `tick`.
+pub fn sleep_until(deadline: Instant, tick: Duration) {
+    loop {
+        let remaining_time = deadline.saturating_duration_since(Instant::now());
+
+        if remaining_time.is_zero() {
+            return;
+        } else {
+            let min_remaining_time = remaining_time.min(tick);
+            thread::sleep(min_remaining_time);
+        }
+    }
 }
 
 /// Split a duration string into its constituent parts.
@@ -591,5 +607,27 @@ mod tests {
             DurationError::ExtraPoint(String::from(".5h")).to_string(),
             "a number can only have one point, found \".5h\""
         );
+    }
+
+    #[test]
+    fn sleep_until_deadline_200_ms_tick_50_ms_takes_200_ms() {
+        let start = Instant::now();
+        let deadline = start + Duration::from_millis(200);
+        sleep_until(deadline, Duration::from_millis(50));
+        let elapsed = start.elapsed();
+
+        assert!(elapsed >= Duration::from_millis(200));
+    }
+
+    #[test]
+    fn sleep_until_passed_deadline_returns() {
+        let deadline = Instant::now();
+        sleep_until(deadline, Duration::from_millis(50));
+    }
+
+    #[test]
+    fn largest_duration_deadline_fits_in_instant() {
+        let largest = Duration::from_nanos(u64::MAX);
+        assert!(Instant::now().checked_add(largest).is_some());
     }
 }
