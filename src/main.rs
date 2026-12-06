@@ -57,11 +57,11 @@ fn main() -> ExitCode {
         Command::Version => {
             println!("{}", banner());
             ExitCode::SUCCESS
-        },
+        }
         Command::Sleep(nanos) => {
             println!("{}", describe(nanos));
             ExitCode::SUCCESS
-        },
+        }
         Command::Usage => {
             eprintln!("{}", USAGE);
             ExitCode::from(2)
