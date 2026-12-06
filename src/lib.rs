@@ -99,7 +99,8 @@ pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Dura
         let tomorrow = now.date().tomorrow()?;
         next = tomorrow.to_datetime(target).to_zoned_datetime(time_zone)?;
     }
-    Ok(now.duration_until(&next).unsigned_abs())
+
+    Duration::try_from(now.duration_until(&next))
 }
 
 /// The time of day in `input`, written `H:MM` or `HH:MM`, such as `9:05` or `14:30`.
