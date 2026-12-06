@@ -22,7 +22,7 @@ pub enum DurationError {
     TooLarge,
     /// A bare number came after seconds, no smaller unit exists for it
     MissingUnit,
-    /// An extra decimalisation was encountered unexpectedly
+    /// A number has more than one decimal point
     ExtraPoint(String),
 }
 

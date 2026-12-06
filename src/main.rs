@@ -55,7 +55,7 @@ fn main() {
 
     match command(&args) {
         Command::Version => println!("{}", banner()),
-        Command::Sleep(seconds) => println!("{}", describe(seconds)),
+        Command::Sleep(nanos) => println!("{}", describe(nanos)),
         Command::Usage => {
             eprintln!("{}", USAGE);
             process::exit(2);
