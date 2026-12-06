@@ -1,3 +1,4 @@
+use jiff::tz::AmbiguousOffset;
 use jiff::{ZonedDateTime, civil};
 use std::fmt;
 use std::thread;
@@ -85,21 +86,48 @@ pub fn sleep_until(deadline: Instant, tick: Duration) {
 
 /// How long from `now` until a clock in `now`'s time zone next shows `target`.
 pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Duration, jiff::Error> {
-    let time_zone = now.time_zone().clone();
-
-    let mut next: ZonedDateTime = now
-        .date()
-        .to_datetime(target)
-        .to_zoned_datetime(time_zone.clone())?;
+    let mut next: ZonedDateTime = when_clock_shows(now, now.date(), target)?;
 
     // Tomorrow's date at `target`, not now plus 24 hours. This is to check against
     // daylight savings time changes where the next day can be 23 or 25 hours long
     if next <= *now {
-        let tomorrow = now.date().tomorrow()?;
-        next = tomorrow.to_datetime(target).to_zoned_datetime(time_zone)?;
+        next = when_clock_shows(now, now.date().tomorrow()?, target)?;
     }
 
     Duration::try_from(now.duration_until(&next))
+}
+
+/// When a clock in `now`'s time zone shows `target` on `date`
+fn when_clock_shows(
+    now: &ZonedDateTime,
+    date: civil::Date,
+    target: civil::Time,
+) -> Result<ZonedDateTime, jiff::Error> {
+    // Welcome to DST time loops, where causality goes to die
+
+    let ambig_target = now
+        .time_zone()
+        .to_ambiguous_zoned_datetime(date.to_datetime(target));
+
+    match ambig_target.offset() {
+        AmbiguousOffset::Fold { .. } => {
+            // Daylight saving time was invented by someone who hates programmers.
+
+            // The target wall clock time happens twice during a fold.
+            // `.earlier()` is the first occurrence before the clock falls back.
+            let first = ambig_target.clone().earlier()?;
+
+            // If the first occurrence is still in the future, zizz should wake up then.
+            // Otherwise it has already passed, so wait for the second occurrence.
+            if first > *now {
+                Ok(first)
+            } else {
+                ambig_target.later()
+            }
+        }
+        AmbiguousOffset::Gap { .. } => ambig_target.compatible(),
+        AmbiguousOffset::Unambiguous { .. } => ambig_target.unambiguous(),
+    }
 }
 
 /// Check lengths and chars of time inputs
@@ -788,5 +816,50 @@ mod tests {
         ] {
             assert_eq!(parse_clock_time(input), None, "input: {input:?}");
         }
+    }
+
+    #[test]
+    fn fold_from_before_both_passes() {
+        let now = brussels("2026-10-25T01:50+02:00");
+        assert_eq!(
+            until_clock_time(&now, time("02:30")).unwrap(),
+            Duration::from_secs(40 * 60)
+        );
+    }
+
+    #[test]
+    fn fold_from_first_pass_after_target_time() {
+        let now = brussels("2026-10-25T02:45+02:00");
+        assert_eq!(
+            until_clock_time(&now, time("02:30")).unwrap(),
+            Duration::from_secs(45 * 60)
+        );
+    }
+
+    #[test]
+    fn fold_from_second_pass_before_target_time() {
+        let now = brussels("2026-10-25T02:15+01:00");
+        assert_eq!(
+            until_clock_time(&now, time("02:30")).unwrap(),
+            Duration::from_secs(15 * 60)
+        );
+    }
+
+    #[test]
+    fn fold_from_after_both_passes() {
+        let now = brussels("2026-10-25T02:45+01:00");
+        assert_eq!(
+            until_clock_time(&now, time("02:30")).unwrap(),
+            Duration::from_secs(23 * 3600 + 45 * 60)
+        );
+    }
+
+    #[test]
+    fn fold_from_precisely_first_pass() {
+        let now = brussels("2026-10-25T02:30+02:00");
+        assert_eq!(
+            until_clock_time(&now, time("02:30")).unwrap(),
+            Duration::from_secs(3600)
+        );
     }
 }
