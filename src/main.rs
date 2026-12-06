@@ -1,16 +1,19 @@
+use jiff::{ZonedDateTime, civil};
 use std::env;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
-use zizz::{DurationError, parse_duration, sleep_until};
+use zizz::{DurationError, parse_clock_time, parse_duration, sleep_until, until_clock_time};
 
 /// How often zizz wakes up while sleeping
 const TICK: Duration = Duration::from_millis(50);
-const USAGE: &str = "usage: zizz [--dry-run] <duration>";
+const USAGE: &str = "usage: zizz [--dry-run] <duration or clock time>";
 
 #[derive(Debug, PartialEq)]
 enum Wait {
     /// A number of nanoseconds, from `zizz 5m`
     For(u64),
+    /// A given date/time, from `zizz 14:30`
+    Until(civil::Time),
 }
 
 #[derive(Debug, PartialEq)]
@@ -20,6 +23,7 @@ enum Command {
     Sleep(Wait),
     Usage,
     InvalidDuration(String, DurationError),
+    InvalidClockTime(String),
     Help,
 }
 
@@ -41,6 +45,16 @@ fn is_dry_run_flag(arg: &str) -> bool {
     matches!(arg, "--dry-run")
 }
 
+/// The command for a clock time argument, or why it is invalid
+fn clock_time_command(arg: &str, dry_run: bool) -> Command {
+    let time_val = arg.trim();
+    match parse_clock_time(time_val) {
+        Some(time) if dry_run => Command::DryRun(Wait::Until(time)),
+        Some(time) => Command::Sleep(Wait::Until(time)),
+        None => Command::InvalidClockTime(time_val.to_string()),
+    }
+}
+
 /// The command for a duration argument, or why it is invalid
 fn duration_command(arg: &str, dry_run: bool) -> Command {
     let time_val = arg.trim();
@@ -48,6 +62,15 @@ fn duration_command(arg: &str, dry_run: bool) -> Command {
         Ok(nanos) if dry_run => Command::DryRun(Wait::For(nanos)),
         Ok(nanos) => Command::Sleep(Wait::For(nanos)),
         Err(error) => Command::InvalidDuration(time_val.to_string(), error),
+    }
+}
+
+/// The command for what to wait for
+fn wait_command(arg: &str, dry_run: bool) -> Command {
+    if arg.contains(":") {
+        clock_time_command(arg, dry_run)
+    } else {
+        duration_command(arg, dry_run)
     }
 }
 
@@ -61,13 +84,13 @@ fn command(args: &[String]) -> Command {
             } else if is_dry_run_flag(arg) {
                 Command::Usage
             } else {
-                duration_command(arg, false)
+                wait_command(arg, false)
             }
         }
 
         // `zizz --dry-run 5m`
         (Some(dry_run_arg), Some(arg), None) if is_dry_run_flag(dry_run_arg) => {
-            duration_command(arg, true)
+            wait_command(arg, true)
         }
 
         // Anything else
@@ -76,8 +99,15 @@ fn command(args: &[String]) -> Command {
 }
 
 /// The line zizz prints for a valid duration
-fn describe(nanos: u64) -> String {
-    format!("would sleep for {:?}", Duration::from_nanos(nanos))
+fn describe(wait: &Wait) -> String {
+    match wait {
+        Wait::For(nanos) => {
+            format!("would sleep for {:?}", Duration::from_nanos(*nanos))
+        }
+        Wait::Until(time) => {
+            format!("would sleep until {:?}", time)
+        }
+    }
 }
 
 fn main() -> ExitCode {
@@ -89,7 +119,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::DryRun(Wait::For(nanos)) => {
-            println!("{}", describe(nanos));
+            println!("{}", describe(&Wait::For(nanos)));
+            ExitCode::SUCCESS
+        }
+        Command::DryRun(Wait::Until(time)) => {
+            println!("{}", describe(&Wait::Until(time)));
             ExitCode::SUCCESS
         }
         Command::Sleep(Wait::For(nanos)) => {
@@ -97,12 +131,26 @@ fn main() -> ExitCode {
             sleep_until(deadline, TICK);
             ExitCode::SUCCESS
         }
+        Command::Sleep(Wait::Until(time)) => match until_clock_time(&ZonedDateTime::now(), time) {
+            Ok(time) => {
+                sleep_until(Instant::now() + time, TICK);
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("zizz: {error:?}");
+                ExitCode::FAILURE
+            }
+        },
         Command::Usage => {
             eprintln!("{}", USAGE);
             ExitCode::from(2)
         }
         Command::InvalidDuration(input, error) => {
             eprintln!("zizz: invalid duration {input:?}: {error}");
+            ExitCode::from(2)
+        }
+        Command::InvalidClockTime(input) => {
+            eprintln!("zizz: invalid clock time {input:?}, expected H:MM or H:MM:SS");
             ExitCode::from(2)
         }
         Command::Help => {
@@ -233,8 +281,8 @@ mod tests {
     }
 
     #[test]
-    fn describe_formats_line() {
-        assert_eq!(describe(90 * SECOND), "would sleep for 90s");
+    fn describe_wait_for_formats_line() {
+        assert_eq!(describe(&Wait::For(90 * SECOND)), "would sleep for 90s");
     }
 
     #[test]
@@ -290,5 +338,53 @@ mod tests {
     #[test]
     fn empty_flag_returns_none() {
         assert_eq!(flag(""), None);
+    }
+
+    #[test]
+    fn wait_until_14_30_ok() {
+        assert_eq!(
+            command(&argv(&["zizz", "14:30"])),
+            Command::Sleep(Wait::Until(civil::time(14, 30, 0, 0)))
+        );
+    }
+
+    #[test]
+    fn dry_run_wait_until_14_30_ok() {
+        assert_eq!(
+            command(&argv(&["zizz", "--dry-run", "14:30"])),
+            Command::DryRun(Wait::Until(civil::time(14, 30, 0, 0)))
+        );
+    }
+
+    #[test]
+    fn wait_until_space_14_30_space_ok() {
+        assert_eq!(
+            command(&argv(&["zizz", " 14:30 "])),
+            Command::Sleep(Wait::Until(civil::time(14, 30, 0, 0)))
+        );
+    }
+
+    #[test]
+    fn wait_until_25_00_returns_invalid_clock_time() {
+        assert_eq!(
+            command(&argv(&["zizz", "25:00"])),
+            Command::InvalidClockTime(String::from("25:00"))
+        );
+    }
+
+    #[test]
+    fn wait_until_1_h_30_returns_invalid_clock_time() {
+        assert_eq!(
+            command(&argv(&["zizz", "1h:30"])),
+            Command::InvalidClockTime(String::from("1h:30"))
+        );
+    }
+
+    #[test]
+    fn describe_wait_until_formats_line() {
+        assert_eq!(
+            describe(&Wait::Until(civil::time(14, 30, 0, 0))),
+            "would sleep until 14:30:00"
+        );
     }
 }

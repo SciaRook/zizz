@@ -52,3 +52,20 @@ fn running_5_x_writes_unknown_unit_error_message() {
         "zizz: invalid duration \"5x\": unknown unit \"x\", expected s, m, h or d\n"
     );
 }
+
+#[test]
+fn dry_running_14_colon_30_prints_until_description() {
+    let output = zizz(&["--dry-run", "14:30"]);
+    let stdout_str = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(stdout_str, "would sleep until 14:30:00\n");
+}
+
+#[test]
+fn running_25_colon_00_writes_invalid_clock_time_error_message() {
+    let output = zizz(&["25:00"]);
+    let stderr_str = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(
+        stderr_str,
+        "zizz: invalid clock time \"25:00\", expected H:MM or H:MM:SS\n"
+    );
+}
