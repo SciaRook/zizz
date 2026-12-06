@@ -3,11 +3,12 @@ use std::process::ExitCode;
 use std::time::Duration;
 use zizz::{DurationError, parse_duration};
 
-const USAGE: &str = "usage: zizz <duration>";
+const USAGE: &str = "usage: zizz [--dry-run] <duration>";
 
 #[derive(Debug, PartialEq)]
 enum Command {
     Version,
+    DryRun(u64),
     Sleep(u64),
     Usage,
     InvalidDuration(String, DurationError),
@@ -27,20 +28,40 @@ fn flag(arg: &str) -> Option<Command> {
     }
 }
 
+/// Check for dry run flag
+fn is_dry_run_flag(arg: &str) -> bool {
+    matches!(arg, "--dry-run")
+}
+
+/// The command for a duration argument, or why it is invalid
+fn duration_command(arg: &str, dry_run: bool) -> Command {
+    match parse_duration(arg) {
+        Ok(nanos) if dry_run => Command::DryRun(nanos),
+        Ok(nanos) => Command::Sleep(nanos),
+        Err(error) => Command::InvalidDuration(arg.to_string(), error),
+    }
+}
+
 /// Decides what zizz should do with its arguments
 fn command(args: &[String]) -> Command {
-    match (args.get(1), args.get(2)) {
-        (Some(arg), None) => {
+    match (args.get(1), args.get(2), args.get(3)) {
+        (Some(arg), None, None) => {
+            // `zizz --help` or `zizz 5m`
             if let Some(cmd) = flag(arg) {
                 cmd
             } else {
                 let time_val = arg.trim();
-                match parse_duration(time_val) {
-                    Ok(nanos) => Command::Sleep(nanos),
-                    Err(error) => Command::InvalidDuration(time_val.to_string(), error),
-                }
+                duration_command(time_val, false)
             }
         }
+
+        // `zizz --dry-run 5m`
+        (Some(dry_run_arg), Some(arg), None) if is_dry_run_flag(dry_run_arg) => {
+            let time_val = arg.trim();
+            duration_command(time_val, true)
+        }
+
+        // Anything else
         _ => Command::Usage,
     }
 }
@@ -56,6 +77,10 @@ fn main() -> ExitCode {
     match command(&args) {
         Command::Version => {
             println!("{}", banner());
+            ExitCode::SUCCESS
+        }
+        Command::DryRun(nanos) => {
+            println!("{}", describe(nanos));
             ExitCode::SUCCESS
         }
         Command::Sleep(nanos) => {
@@ -189,6 +214,46 @@ mod tests {
     fn help_flag() {
         assert_eq!(command(&argv(&["zizz", "--help"])), Command::Help);
         assert_eq!(command(&argv(&["zizz", "-h"])), Command::Help);
+    }
+
+    #[test]
+    fn dry_run_5_m_ok() {
+        assert_eq!(
+            command(&argv(&["zizz", "--dry-run", "5m"])),
+            Command::DryRun(5 * MINUTE)
+        );
+    }
+
+    #[test]
+    fn dry_run_5_x_returns_invalid_duration() {
+        assert_eq!(
+            command(&argv(&["zizz", "--dry-run", "5x"])),
+            Command::InvalidDuration(
+                String::from("5x"),
+                DurationError::UnknownUnit(String::from("x"))
+            )
+        );
+    }
+
+    #[test]
+    fn dry_run_5_m_6_m_returns_usage() {
+        assert_eq!(
+            command(&argv(&["zizz", "--dry-run", "5m", "6m"])),
+            Command::Usage
+        );
+    }
+
+    #[test]
+    fn version_5m_returns_usage() {
+        assert_eq!(command(&argv(&["zizz", "--version", "5m"])), Command::Usage);
+    }
+
+    #[test]
+    fn dry_run_with_no_duration_returns_invalid_duration() {
+        assert_eq!(
+            command(&argv(&["zizz", "--dry-run"])),
+            Command::InvalidDuration(String::from("--dry-run"), DurationError::MissingNumber)
+        );
     }
 
     #[test]
