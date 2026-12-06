@@ -100,6 +100,24 @@ pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Dura
     Ok(now.duration_until(&next).unsigned_abs())
 }
 
+/// The time of day in `input`, written `H:MM` or `HH:MM`, such as `9:05` or `14:30`.
+pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
+    let (hour, minute) = input.split_once(":")?;
+
+    if !matches!(hour.len(), 1 | 2) || !matches!(minute.len(), 2) {
+        return None;
+    };
+
+    if !hour.chars().all(|c| c.is_ascii_digit()) || !minute.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+
+    let hour = hour.parse().ok()?;
+    let minute = minute.parse().ok()?;
+
+    civil::Time::new(hour, minute, 0, 0).ok()
+}
+
 /// Split a duration string into its constituent parts.
 ///
 /// # Arguments
@@ -699,5 +717,33 @@ mod tests {
             until_clock_time(&now, time("14:30")).unwrap(),
             Duration::from_secs(24 * 3600 + 30 * 60)
         )
+    }
+
+    #[test]
+    fn clock_times_that_parse() {
+        assert_eq!(parse_clock_time("14:30"), Some(time("14:30")));
+        assert_eq!(parse_clock_time("9:05"), Some(time("09:05")));
+        assert_eq!(parse_clock_time("00:00"), Some(time("00:00")));
+        assert_eq!(parse_clock_time("23:59"), Some(time("23:59")));
+    }
+
+    #[test]
+    fn clock_times_that_do_not_parse() {
+        for input in [
+            "24:00",
+            "14:60",
+            "14:5",
+            "1430",
+            "14:30:00",
+            "233:50",
+            "23:200",
+            "14:005",
+            ":",
+            "+10:00",
+            "",
+            "\u{0665}:30",
+        ] {
+            assert_eq!(parse_clock_time(input), None, "input: {input:?}");
+        }
     }
 }
