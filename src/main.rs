@@ -107,7 +107,7 @@ fn describe(wait: &Wait) -> String {
             format!("would sleep for {:?}", Duration::from_nanos(*nanos))
         }
         Wait::Until(time) => {
-            format!("would sleep until {:?}", time)
+            format!("would sleep until {time}")
         }
     }
 }
@@ -120,12 +120,8 @@ fn main() -> ExitCode {
             println!("{}", banner());
             ExitCode::SUCCESS
         }
-        Command::DryRun(Wait::For(nanos)) => {
-            println!("{}", describe(&Wait::For(nanos)));
-            ExitCode::SUCCESS
-        }
-        Command::DryRun(Wait::Until(time)) => {
-            println!("{}", describe(&Wait::Until(time)));
+        Command::DryRun(wait) => {
+            println!("{}", describe(&wait));
             ExitCode::SUCCESS
         }
         Command::Sleep(Wait::For(nanos)) => {
@@ -134,12 +130,12 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Sleep(Wait::Until(time)) => match until_clock_time(&ZonedDateTime::now(), time) {
-            Ok(time) => {
-                sleep_until(Instant::now() + time, TICK);
+            Ok(wait) => {
+                sleep_until(Instant::now() + wait, TICK);
                 ExitCode::SUCCESS
             }
             Err(error) => {
-                eprintln!("zizz: {error:?}");
+                eprintln!("zizz: {error}");
                 ExitCode::FAILURE
             }
         },
