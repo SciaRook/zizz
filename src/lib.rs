@@ -87,16 +87,17 @@ pub fn sleep_until(deadline: Instant, tick: Duration) {
 pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Duration, jiff::Error> {
     let time_zone = now.time_zone().clone();
 
-    let mut target_time = now
+    let mut next: ZonedDateTime = now
         .date()
         .to_datetime(target)
         .to_zoned_datetime(time_zone.clone())?;
 
-    if target_time <= *now {
+    // Compute tomorrow's datetime if the target time is earlier than the current time
+    if next <= *now {
         let tomorrow = now.date().tomorrow()?;
-        target_time = tomorrow.to_datetime(target).to_zoned_datetime(time_zone)?;
+        next = tomorrow.to_datetime(target).to_zoned_datetime(time_zone)?;
     }
-    Ok(now.duration_until(&target_time).unsigned_abs())
+    Ok(now.duration_until(&next).unsigned_abs())
 }
 
 /// Split a duration string into its constituent parts.
