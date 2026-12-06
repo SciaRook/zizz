@@ -1,3 +1,4 @@
+use jiff::{ZonedDateTime, civil};
 use std::fmt;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -80,6 +81,22 @@ pub fn sleep_until(deadline: Instant, tick: Duration) {
 
         thread::sleep(remaining_time.min(tick));
     }
+}
+
+/// How long from `now` until a clock in `now`'s time zone next shows `target`.
+pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Duration, jiff::Error> {
+    let time_zone = now.time_zone().clone();
+
+    let mut target_time = now
+        .date()
+        .to_datetime(target)
+        .to_zoned_datetime(time_zone.clone())?;
+
+    if target_time <= *now {
+        let tomorrow = now.date().tomorrow()?;
+        target_time = tomorrow.to_datetime(target).to_zoned_datetime(time_zone)?;
+    }
+    Ok(now.duration_until(&target_time).unsigned_abs())
 }
 
 /// Split a duration string into its constituent parts.
@@ -197,6 +214,14 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn brussels(text: &str) -> ZonedDateTime {
+        format!("{text}[Europe/Brussels]").parse().unwrap()
+    }
+
+    fn time(text: &str) -> civil::Time {
+        text.parse().unwrap()
+    }
 
     #[test]
     fn parse_duration_90_ok() {
@@ -628,5 +653,50 @@ mod tests {
     fn largest_duration_deadline_fits_in_instant() {
         let largest = Duration::from_nanos(u64::MAX);
         assert!(Instant::now().checked_add(largest).is_some());
+    }
+
+    #[test]
+    fn wait_from_10_until_14_30_7_dec_2026() {
+        let now = brussels("2026-12-07T10:00");
+        assert_eq!(
+            until_clock_time(&now, time("14:30")).unwrap(),
+            Duration::from_secs(4 * 3600 + 30 * 60)
+        )
+    }
+
+    #[test]
+    fn wait_from_15_until_14_30_7_dec_2026() {
+        let now = brussels("2026-12-07T15:00");
+        assert_eq!(
+            until_clock_time(&now, time("14:30")).unwrap(),
+            Duration::from_secs(23 * 3600 + 30 * 60)
+        )
+    }
+
+    #[test]
+    fn wait_from_14_30_until_14_30_7_dec_2026() {
+        let now = brussels("2026-12-07T14:30");
+        assert_eq!(
+            until_clock_time(&now, time("14:30")).unwrap(),
+            Duration::from_secs(24 * 3600)
+        )
+    }
+
+    #[test]
+    fn wait_from_15_until_14_30_dst_forward_adjustment() {
+        let now = brussels("2026-03-28T15:00");
+        assert_eq!(
+            until_clock_time(&now, time("14:30")).unwrap(),
+            Duration::from_secs(22 * 3600 + 30 * 60)
+        )
+    }
+
+    #[test]
+    fn wait_from_15_until_14_30_dst_backward_adjustment() {
+        let now = brussels("2026-10-24T15:00");
+        assert_eq!(
+            until_clock_time(&now, time("14:30")).unwrap(),
+            Duration::from_secs(24 * 3600 + 30 * 60)
+        )
     }
 }
