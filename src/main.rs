@@ -1,5 +1,5 @@
 use std::env;
-use std::process;
+use std::process::ExitCode;
 use std::time::Duration;
 use zizz::{DurationError, parse_duration};
 
@@ -50,22 +50,29 @@ fn describe(nanos: u64) -> String {
     format!("would sleep for {:?}", Duration::from_nanos(nanos))
 }
 
-fn main() {
+fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
 
     match command(&args) {
-        Command::Version => println!("{}", banner()),
-        Command::Sleep(nanos) => println!("{}", describe(nanos)),
+        Command::Version => {
+            println!("{}", banner());
+            ExitCode::SUCCESS
+        },
+        Command::Sleep(nanos) => {
+            println!("{}", describe(nanos));
+            ExitCode::SUCCESS
+        },
         Command::Usage => {
             eprintln!("{}", USAGE);
-            process::exit(2);
+            ExitCode::from(2)
         }
         Command::InvalidDuration(input, error) => {
             eprintln!("zizz: invalid duration {input:?}: {error}");
-            process::exit(2);
+            ExitCode::from(2)
         }
         Command::Help => {
             println!("{}", USAGE);
+            ExitCode::SUCCESS
         }
     }
 }
