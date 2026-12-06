@@ -1,4 +1,6 @@
 # zizz
+[![CI](https://github.com/TheOriginalBob0705/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/TheOriginalBob0705/zizz/actions/workflows/ci.yml)
+
 A sleep command you can watch.
 
 `zizz` is a CLI tool meant to work like `sleep`. You can configure a countdown in different formats and choose from a variety of animations. It's a standalone CLI and does not act as a drop-in replacement for GNU `sleep`.
