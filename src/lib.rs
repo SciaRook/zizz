@@ -103,22 +103,40 @@ pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Dura
     Duration::try_from(now.duration_until(&next))
 }
 
-/// The time of day in `input`, written `H:MM` or `HH:MM`, such as `9:05` or `14:30`.
-pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
-    let (hour, minute) = input.split_once(":")?;
-
-    if !matches!(hour.len(), 1 | 2) || !matches!(minute.len(), 2) {
-        return None;
+/// Check lengths and chars of time inputs
+fn check_time_inputs(hour: &str, minute: &str, second: &str) -> bool {
+    if !matches!(hour.len(), 1 | 2) || !matches!(minute.len(), 2) || !matches!(minute.len(), 2) {
+        return false;
     };
 
-    if !hour.chars().all(|c| c.is_ascii_digit()) || !minute.chars().all(|c| c.is_ascii_digit()) {
-        return None;
+    if !hour.chars().all(|c| c.is_ascii_digit())
+        || !minute.chars().all(|c| c.is_ascii_digit())
+        || !second.chars().all(|c| c.is_ascii_digit())
+    {
+        return false;
     }
 
-    let hour = hour.parse().ok()?;
-    let minute = minute.parse().ok()?;
+    true
+}
 
-    civil::Time::new(hour, minute, 0, 0).ok()
+/// The time of day in `input`, written `H:MM` or `HH:MM`, such as `9:05` or `14:30`.
+pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
+    let time_inputs: Vec<&str> = input.split(":").collect();
+
+    match time_inputs[..] {
+        [hour, minute] if check_time_inputs(hour, minute, "0") => {
+            let hour = hour.parse().ok()?;
+            let minute = minute.parse().ok()?;
+            civil::Time::new(hour, minute, 0, 0).ok()
+        }
+        [hour, minute, second] if check_time_inputs(hour, minute, second) => {
+            let hour = hour.parse().ok()?;
+            let minute = minute.parse().ok()?;
+            let second = second.parse().ok()?;
+            civil::Time::new(hour, minute, second, 0).ok()
+        }
+        _ => None,
+    }
 }
 
 /// Split a duration string into its constituent parts.
@@ -724,10 +742,15 @@ mod tests {
 
     #[test]
     fn clock_times_that_parse() {
-        assert_eq!(parse_clock_time("14:30"), Some(time("14:30")));
-        assert_eq!(parse_clock_time("9:05"), Some(time("09:05")));
-        assert_eq!(parse_clock_time("00:00"), Some(time("00:00")));
-        assert_eq!(parse_clock_time("23:59"), Some(time("23:59")));
+        for input in [
+            "14:30", "09:05", "00:00", "23:59", "14:30:00", "14:13:15", "09:05:59", "23:59:59",
+        ] {
+            assert_eq!(
+                parse_clock_time(input),
+                Some(time(input)),
+                "input: {input:?}"
+            );
+        }
     }
 
     #[test]
@@ -737,7 +760,6 @@ mod tests {
             "14:60",
             "14:5",
             "1430",
-            "14:30:00",
             "233:50",
             "23:200",
             "14:005",
@@ -746,6 +768,11 @@ mod tests {
             "+1:30",
             "1:+3",
             "-0:30",
+            "14:30:60",
+            "14:30:100",
+            "14::15",
+            "14:30:+15",
+            "14:30:-15",
             "",
             "\u{0665}:30",
         ] {
