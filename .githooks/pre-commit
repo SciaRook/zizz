@@ -1,9 +1,23 @@
 #!/bin/sh
 set -e
 
+TMP_DIR=$(mktemp -d)
+cleanup() {
+    rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+git checkout-index --all --prefix="$TMP_DIR/"
+
+export CARGO_TARGET_DIR="$(pwd)/target"
+
+cd "$TMP_DIR"
+
 echo "pre-commit: cargo fmt --check"
 cargo fmt --check
+
 echo "pre-commit: cargo clippy"
 cargo clippy --all-targets --quiet -- -D warnings
+
 echo "pre-commit: cargo test"
 cargo test --quiet
