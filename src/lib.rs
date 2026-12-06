@@ -93,8 +93,7 @@ pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Dura
         .to_zoned_datetime(time_zone.clone())?;
 
     // Tomorrow's date at `target`, not now plus 24 hours. This is to check against
-    // daylight savings time changes where targeting times to the next day can be
-    // 23 or 25 hours long
+    // daylight savings time changes where the next day can be 23 or 25 hours long
     if next <= *now {
         let tomorrow = now.date().tomorrow()?;
         next = tomorrow.to_datetime(target).to_zoned_datetime(time_zone)?;
