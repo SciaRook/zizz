@@ -1,0 +1,87 @@
+use jiff::ZonedDateTime;
+use std::process::ExitCode;
+use std::time::{Duration, Instant};
+use zizz::{Countdown, sleep_until, until_clock_time, until_date_time};
+
+use crate::cli::{Command, Wait};
+
+/// How often zizz wakes up while sleeping
+const TICK: Duration = Duration::from_millis(50);
+
+pub fn execute(cmd: Command) -> ExitCode {
+    let mut output = Countdown::default();
+
+    match cmd {
+        Command::DryRun(wait) => {
+            println!("{}", describe(&wait));
+            ExitCode::SUCCESS
+        }
+        Command::Sleep(Wait::For(nanos)) => {
+            sleep_for(Duration::from_nanos(nanos), &mut output);
+            ExitCode::SUCCESS
+        }
+        Command::Sleep(Wait::Until(time)) => match until_clock_time(&ZonedDateTime::now(), time) {
+            Ok(wait) => {
+                sleep_for(wait, &mut output);
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("zizz: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        Command::Sleep(Wait::UntilDateTime(date_time)) => {
+            match until_date_time(&ZonedDateTime::now(), date_time) {
+                Ok(Some(wait)) => {
+                    sleep_for(wait, &mut output);
+                    ExitCode::SUCCESS
+                }
+                Ok(None) => {
+                    eprintln!("zizz: {date_time} has already passed");
+                    ExitCode::FAILURE
+                }
+                Err(_) => {
+                    // Past dates return `Ok(None)`, `Err` only happens when `target` overflows jiff's max timestamp at the end of year 9999
+                    eprintln!("zizz: {date_time} is too far in the future");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::InvalidDuration(input, error) => {
+            eprintln!("zizz: invalid duration {input:?}: {error}");
+            ExitCode::from(2)
+        }
+        Command::InvalidClockTime(input) => {
+            eprintln!("zizz: invalid clock time {input:?}, expected H:MM or H:MM:SS");
+            ExitCode::from(2)
+        }
+        Command::InvalidDateTime(date_time) => {
+            eprintln!(
+                "zizz: invalid date and time {date_time:?}, expected YYYY-MM-DDTH:MM or YYYY-MM-DDTH:MM:SS"
+            );
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn sleep_for(wait: Duration, output: &mut Countdown) {
+    sleep_until(Instant::now() + wait, TICK, output);
+}
+
+/// The line zizz prints for a valid duration
+fn describe(wait: &Wait) -> String {
+    match wait {
+        Wait::For(nanos) => {
+            format!("would sleep for {:?}", Duration::from_nanos(*nanos))
+        }
+        Wait::Until(time) => {
+            format!("would sleep until {time}")
+        }
+        Wait::UntilDateTime(datetime) => {
+            format!("would sleep until {datetime}")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
