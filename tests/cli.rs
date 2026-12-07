@@ -69,3 +69,11 @@ fn running_25_colon_00_writes_invalid_clock_time_error_message() {
         "zizz: invalid clock time \"25:00\", expected H:MM or H:MM:SS\n"
     );
 }
+
+#[test]
+fn running_passed_date_time_exits_with_1() {
+    let output = zizz(&["2026-01-01T08:00"]);
+    let stderr_str = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(stderr_str, "zizz: 2026-01-01T08:00:00 has already passed\n");
+    assert_eq!(output.status.code(), Some(1));
+}

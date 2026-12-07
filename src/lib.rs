@@ -133,6 +133,21 @@ fn when_clock_shows(
     }
 }
 
+/// How long from `now` until a clock in `now`'s time zone shows `target`,
+/// or `None` if that time has passed
+pub fn until_date_time(
+    now: &ZonedDateTime,
+    target: civil::DateTime,
+) -> Result<Option<Duration>, jiff::Error> {
+    let target_datetime = when_clock_shows(now, target.date(), target.time())?;
+
+    if target_datetime <= *now {
+        return Ok(None);
+    }
+
+    Duration::try_from(now.duration_until(&target_datetime)).map(Some)
+}
+
 /// Whether `part` is only ASCII digits, with a length in `lengths`
 fn is_digits(part: &str, lengths: RangeInclusive<usize>) -> bool {
     lengths.contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit())
@@ -970,5 +985,32 @@ mod tests {
         ] {
             assert_eq!(parse_date_time(input), None, "input: {input:?}");
         }
+    }
+
+    #[test]
+    fn until_future_date_time() {
+        let now = brussels("2026-12-07T10:00");
+        assert_eq!(
+            until_date_time(&now, civil::date(2026, 12, 24).at(8, 0, 0, 0)).unwrap(),
+            Some(Duration::from_secs((16 * 24 + 22) * 3600))
+        );
+    }
+
+    #[test]
+    fn until_past_date_time() {
+        let now = brussels("2026-12-07T10:00");
+        assert_eq!(
+            until_date_time(&now, civil::date(2026, 12, 7).at(9, 0, 0, 0)).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn until_now_date_time() {
+        let now = brussels("2026-12-07T10:00");
+        assert_eq!(
+            until_date_time(&now, civil::date(2026, 12, 7).at(10, 0, 0, 0)).unwrap(),
+            None
+        );
     }
 }

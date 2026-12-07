@@ -2,11 +2,14 @@ use jiff::{ZonedDateTime, civil};
 use std::env;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
-use zizz::{DurationError, parse_clock_time, parse_duration, sleep_until, until_clock_time};
+use zizz::{
+    DurationError, parse_clock_time, parse_date_time, parse_duration, sleep_until,
+    until_clock_time, until_date_time,
+};
 
 /// How often zizz wakes up while sleeping
 const TICK: Duration = Duration::from_millis(50);
-const USAGE: &str = "usage: zizz [--dry-run] <duration or clock time>";
+const USAGE: &str = "usage: zizz [--dry-run] <duration, clock time or date and time>";
 
 #[derive(Debug, PartialEq)]
 enum Wait {
@@ -14,6 +17,8 @@ enum Wait {
     For(u64),
     /// A given date/time, from `zizz 14:30`
     Until(civil::Time),
+    /// A given datetime, from `zizz 2026-07-12T10:00`
+    UntilDateTime(civil::DateTime),
 }
 
 #[derive(Debug, PartialEq)]
@@ -24,6 +29,7 @@ enum Command {
     Usage,
     InvalidDuration(String, DurationError),
     InvalidClockTime(String),
+    InvalidDateTime(String),
     Help,
 }
 
@@ -61,9 +67,19 @@ fn parse_duration_wait(arg: &str) -> Result<Wait, Command> {
         .map_err(|error| Command::InvalidDuration(time_val.to_string(), error))
 }
 
+/// The command for a datetime argument, or why it is invalid
+fn parse_date_time_wait(arg: &str) -> Result<Wait, Command> {
+    let datetime_val = arg.trim();
+    parse_date_time(datetime_val)
+        .map(Wait::UntilDateTime)
+        .ok_or_else(|| Command::InvalidDateTime(datetime_val.to_string()))
+}
+
 /// The command for what to wait for
 fn wait_command(arg: &str, dry_run: bool) -> Command {
-    let parsed = if arg.contains(':') {
+    let parsed = if arg.contains('T') {
+        parse_date_time_wait(arg)
+    } else if arg.contains(':') {
         parse_clock_wait(arg)
     } else {
         parse_duration_wait(arg)
@@ -109,6 +125,9 @@ fn describe(wait: &Wait) -> String {
         Wait::Until(time) => {
             format!("would sleep until {time}")
         }
+        Wait::UntilDateTime(datetime) => {
+            format!("would sleep until {datetime}")
+        }
     }
 }
 
@@ -139,6 +158,22 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Command::Sleep(Wait::UntilDateTime(date_time)) => {
+            match until_date_time(&ZonedDateTime::now(), date_time) {
+                Ok(Some(wait)) => {
+                    sleep_until(Instant::now() + wait, TICK);
+                    ExitCode::SUCCESS
+                }
+                Ok(None) => {
+                    eprintln!("zizz: {date_time} has already passed");
+                    ExitCode::FAILURE
+                }
+                Err(error) => {
+                    eprintln!("zizz: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Command::Usage => {
             eprintln!("{}", USAGE);
             ExitCode::from(2)
@@ -149,6 +184,12 @@ fn main() -> ExitCode {
         }
         Command::InvalidClockTime(input) => {
             eprintln!("zizz: invalid clock time {input:?}, expected H:MM or H:MM:SS");
+            ExitCode::from(2)
+        }
+        Command::InvalidDateTime(date_time) => {
+            eprintln!(
+                "zizz: invalid date and time {date_time:?}, expected YYYY-MM-DDTH:MM or YYYY-MM-DDTH:MM:SS"
+            );
             ExitCode::from(2)
         }
         Command::Help => {
@@ -383,6 +424,44 @@ mod tests {
         assert_eq!(
             describe(&Wait::Until(civil::time(14, 30, 0, 0))),
             "would sleep until 14:30:00"
+        );
+    }
+
+    #[test]
+    fn sleep_until_date_time_ok() {
+        assert_eq!(
+            command(&argv(&["zizz", "2026-12-24T08:00"])),
+            Command::Sleep(Wait::UntilDateTime(
+                civil::date(2026, 12, 24).at(8, 0, 0, 0)
+            ))
+        );
+    }
+
+    #[test]
+    fn dry_run_wait_until_date_time() {
+        assert_eq!(
+            command(&argv(&["zizz", "--dry-run", "2026-12-24T08:00:00"])),
+            Command::DryRun(Wait::UntilDateTime(
+                civil::date(2026, 12, 24).at(8, 0, 0, 0)
+            ))
+        );
+    }
+
+    #[test]
+    fn wait_until_impossible_date_time_returns_invalid_date_time() {
+        assert_eq!(
+            command(&argv(&["zizz", "2026-13-24T08:00"])),
+            Command::InvalidDateTime(String::from("2026-13-24T08:00"))
+        );
+    }
+
+    #[test]
+    fn describe_wait_until_date_time_formats_line() {
+        assert_eq!(
+            describe(&Wait::UntilDateTime(
+                civil::date(2026, 12, 24).at(8, 0, 0, 0)
+            )),
+            "would sleep until 2026-12-24T08:00:00"
         );
     }
 }
