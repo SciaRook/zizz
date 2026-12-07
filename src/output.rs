@@ -39,6 +39,26 @@ impl Output for Countdown {
     }
 }
 
+/// An [`Output`] implementation that discards all progress updates without printing anything.
+///
+/// Useful when sleeping silently in non-interactive environments, or tests.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::{Duration, Instant};
+/// use zizz::{Silent, sleep_until};
+///
+/// sleep_until(Instant::now(), Duration::from_millis(50), &mut Silent);
+/// ```
+pub struct Silent;
+
+impl Output for Silent {
+    fn tick(&mut self, _remaining: Duration) {}
+
+    fn finish(&mut self) {}
+}
+
 /// Sleeps until `deadline`, updating `output` at least once every `tick`.
 ///
 /// If `deadline` has already passed, [`Output::finish`] is called immediately without
@@ -48,16 +68,9 @@ impl Output for Countdown {
 ///
 /// ```
 /// use std::time::{Duration, Instant};
-/// use zizz::{Output, sleep_until};
+/// use zizz::{Output, Silent, sleep_until};
 ///
-/// struct Quiet;
-///
-/// impl Output for Quiet {
-///     fn tick(&mut self, _remaining: Duration) {}
-///     fn finish(&mut self) {}
-/// }
-///
-/// sleep_until(Instant::now(), Duration::from_millis(50), &mut Quiet);
+/// sleep_until(Instant::now(), Duration::from_millis(50), &mut Silent);
 /// ```
 pub fn sleep_until(deadline: Instant, tick: Duration, output: &mut dyn Output) {
     loop {

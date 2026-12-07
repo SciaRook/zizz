@@ -1,9 +1,10 @@
 //! Execution of parsed CLI commands, dry-run formatting, and process exit codes.
 
 use jiff::ZonedDateTime;
+use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
-use zizz::{Countdown, sleep_until, until_clock_time, until_date_time};
+use zizz::{Countdown, Output, Silent, sleep_until, until_clock_time, until_date_time};
 
 use crate::cli::{Command, Wait};
 
@@ -12,7 +13,11 @@ const TICK: Duration = Duration::from_millis(50);
 
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
-    let mut output = Countdown::default();
+    let mut output: Box<dyn Output> = if io::stderr().is_terminal() {
+        Box::new(Countdown::default())
+    } else {
+        Box::new(Silent)
+    };
 
     match cmd {
         Command::DryRun(wait) => {
@@ -20,12 +25,12 @@ pub fn execute(cmd: Command) -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Sleep(Wait::For(nanos)) => {
-            sleep_for(Duration::from_nanos(nanos), &mut output);
+            sleep_for(Duration::from_nanos(nanos), output.as_mut());
             ExitCode::SUCCESS
         }
         Command::Sleep(Wait::Until(time)) => match until_clock_time(&ZonedDateTime::now(), time) {
             Ok(wait) => {
-                sleep_for(wait, &mut output);
+                sleep_for(wait, output.as_mut());
                 ExitCode::SUCCESS
             }
             Err(error) => {
@@ -36,7 +41,7 @@ pub fn execute(cmd: Command) -> ExitCode {
         Command::Sleep(Wait::UntilDateTime(date_time)) => {
             match until_date_time(&ZonedDateTime::now(), date_time) {
                 Ok(Some(wait)) => {
-                    sleep_for(wait, &mut output);
+                    sleep_for(wait, output.as_mut());
                     ExitCode::SUCCESS
                 }
                 Ok(None) => {
@@ -67,7 +72,7 @@ pub fn execute(cmd: Command) -> ExitCode {
     }
 }
 
-fn sleep_for(wait: Duration, output: &mut Countdown) {
+fn sleep_for(wait: Duration, output: &mut dyn Output) {
     sleep_until(Instant::now() + wait, TICK, output);
 }
 

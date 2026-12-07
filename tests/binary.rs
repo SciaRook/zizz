@@ -16,6 +16,14 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
 }
 
 #[test]
+fn piped_stderr_gets_no_countdown() {
+    let (code, stdout, stderr) = run(&["0.2s"]);
+    assert_eq!(code, Some(0));
+    assert_eq!(stdout, "");
+    assert_eq!(stderr, "");
+}
+
+#[test]
 fn cli_exact_outputs_and_exit_codes() {
     let cases = [
         // Dry runs
