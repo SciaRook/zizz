@@ -157,6 +157,7 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
                 Err(_) => {
+                    // Past dates return `Ok(None)`, `Err` only happens when `target` overflows jiff's max timestamp at the end of year 9999
                     eprintln!("zizz: {date_time} is too far in the future");
                     ExitCode::FAILURE
                 }

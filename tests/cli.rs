@@ -77,3 +77,14 @@ fn running_passed_date_time_exits_with_1() {
     assert_eq!(stderr_str, "zizz: 2026-01-01T08:00:00 has already passed\n");
     assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn running_date_time_too_far_into_the_future_prints_error() {
+    let output = zizz(&["9999-12-31T23:59"]);
+    let stderr_str = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(
+        stderr_str,
+        "zizz: 9999-12-31T23:59:00 is too far in the future\n"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
