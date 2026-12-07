@@ -1,3 +1,5 @@
+use clap::Parser;
+use clap::error::ErrorKind;
 use jiff::{ZonedDateTime, civil};
 use std::env;
 use std::process::ExitCode;
@@ -9,7 +11,7 @@ use zizz::{
 
 /// How often zizz wakes up while sleeping
 const TICK: Duration = Duration::from_millis(50);
-const USAGE: &str = "usage: zizz [--dry-run] <duration, clock time or date and time>";
+const USAGE: &str = "usage: zizz [-n | --dry-run] <duration, clock time or date and time>";
 
 #[derive(Debug, PartialEq)]
 enum Wait {
@@ -33,22 +35,20 @@ enum Command {
     Help,
 }
 
+/// Sleep for a duration, until a clock time, or until a date and time
+#[derive(Parser)]
+#[command(version)]
+struct Cli {
+    /// Print what zizz would wait for, without waiting
+    #[arg(short = 'n', long)]
+    dry_run: bool,
+
+    /// A duration (5m), a clock time (14:30) or a date and time (2026-12-24T08:00)
+    wait: String,
+}
+
 fn banner() -> String {
     format!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
-}
-
-/// The command for a flag zizz knows, or `None` if `arg` is not one
-fn flag(arg: &str) -> Option<Command> {
-    match arg {
-        "--version" => Some(Command::Version),
-        "--help" | "-h" => Some(Command::Help),
-        _ => None,
-    }
-}
-
-/// Check for dry run flag
-fn is_dry_run_flag(arg: &str) -> bool {
-    matches!(arg, "--dry-run")
 }
 
 /// The command for a clock time argument, or why it is invalid
@@ -94,25 +94,13 @@ fn wait_command(arg: &str, dry_run: bool) -> Command {
 
 /// Decides what zizz should do with its arguments
 fn command(args: &[String]) -> Command {
-    match (args.get(1), args.get(2), args.get(3)) {
-        (Some(arg), None, None) => {
-            // `zizz --help` or `zizz 5m`
-            if let Some(cmd) = flag(arg) {
-                cmd
-            } else if is_dry_run_flag(arg) {
-                Command::Usage
-            } else {
-                wait_command(arg, false)
-            }
-        }
-
-        // `zizz --dry-run 5m`
-        (Some(dry_run_arg), Some(arg), None) if is_dry_run_flag(dry_run_arg) => {
-            wait_command(arg, true)
-        }
-
-        // Anything else
-        _ => Command::Usage,
+    match Cli::try_parse_from(args) {
+        Ok(cli) => wait_command(&cli.wait, cli.dry_run),
+        Err(error) => match error.kind() {
+            ErrorKind::DisplayHelp => Command::Help,
+            ErrorKind::DisplayVersion => Command::Version,
+            _ => Command::Usage,
+        },
     }
 }
 
@@ -248,9 +236,14 @@ mod tests {
     }
 
     #[test]
+    fn dash_duration_returns_usage() {
+        assert_eq!(command(&argv(&["zizz", "-90"])), Command::Usage);
+    }
+
+    #[test]
     fn negative_duration_returns_invalid_duration() {
         assert_eq!(
-            command(&argv(&["zizz", "-90"])),
+            command(&argv(&["zizz", "--", "-90"])),
             Command::InvalidDuration(String::from("-90"), DurationError::MissingNumber)
         );
     }
@@ -358,25 +351,16 @@ mod tests {
     }
 
     #[test]
-    fn version_5m_returns_usage() {
-        assert_eq!(command(&argv(&["zizz", "--version", "5m"])), Command::Usage);
+    fn version_5m_returns_version() {
+        assert_eq!(
+            command(&argv(&["zizz", "--version", "5m"])),
+            Command::Version
+        );
     }
 
     #[test]
     fn dry_run_with_no_duration_returns_usage() {
         assert_eq!(command(&argv(&["zizz", "--dry-run"])), Command::Usage);
-    }
-
-    #[test]
-    fn flag_command_returns_expected_commands() {
-        assert_eq!(flag("--version"), Some(Command::Version));
-        assert_eq!(flag("--help"), Some(Command::Help));
-        assert_eq!(flag("-h"), Some(Command::Help));
-    }
-
-    #[test]
-    fn empty_flag_returns_none() {
-        assert_eq!(flag(""), None);
     }
 
     #[test]
@@ -474,5 +458,31 @@ mod tests {
                 DurationError::UnknownUnit(String::from("T"))
             )
         );
+    }
+
+    #[test]
+    fn running_dash_n_5_m_ok() {
+        assert_eq!(
+            command(&argv(&["zizz", "-n", "5m"])),
+            Command::DryRun(Wait::For(5 * MINUTE))
+        );
+    }
+
+    #[test]
+    fn running_5_m_dry_run_ok() {
+        assert_eq!(
+            command(&argv(&["zizz", "5m", "--dry-run"])),
+            Command::DryRun(Wait::For(5 * MINUTE))
+        );
+    }
+
+    #[test]
+    fn running_dash_capital_v_ok() {
+        assert_eq!(command(&argv(&["zizz", "-V"])), Command::Version);
+    }
+
+    #[test]
+    fn running_dash_d_5_m_returns_usage() {
+        assert_eq!(command(&argv(&["zizz", "-d", "5m"])), Command::Usage);
     }
 }
