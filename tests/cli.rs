@@ -88,3 +88,36 @@ fn running_date_time_too_far_into_the_future_prints_error() {
     );
     assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn running_version_prints_version_text() {
+    let output = zizz(&["--version"]);
+    let stdout_str = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(
+        stdout_str,
+        concat!("zizz ", env!("CARGO_PKG_VERSION"), "\n")
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn running_help_contains_help_text() {
+    let output = zizz(&["--help"]);
+    let stdout_str = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout_str.contains("Usage: zizz [OPTIONS] <WAIT>"),
+        "{stdout_str}"
+    );
+    assert!(stdout_str.contains("-n, --dry-run"), "{stdout_str}");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn running_zizz_with_no_args_writes_error() {
+    let output = zizz(&[]);
+    let stderr_str = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr_str.starts_with("error: the following required arguments were not provided:"),
+        "{stderr_str}"
+    );
+}

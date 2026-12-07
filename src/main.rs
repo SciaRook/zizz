@@ -1,5 +1,4 @@
 use clap::Parser;
-use clap::error::ErrorKind;
 use jiff::{ZonedDateTime, civil};
 use std::env;
 use std::process::ExitCode;
@@ -11,7 +10,6 @@ use zizz::{
 
 /// How often zizz wakes up while sleeping
 const TICK: Duration = Duration::from_millis(50);
-const USAGE: &str = "usage: zizz [-n | --dry-run] <duration, clock time or date and time>";
 
 #[derive(Debug, PartialEq)]
 enum Wait {
@@ -25,19 +23,16 @@ enum Wait {
 
 #[derive(Debug, PartialEq)]
 enum Command {
-    Version,
     DryRun(Wait),
     Sleep(Wait),
-    Usage,
     InvalidDuration(String, DurationError),
     InvalidClockTime(String),
     InvalidDateTime(String),
-    Help,
 }
 
 /// Sleep for a duration, until a clock time, or until a date and time
 #[derive(Parser)]
-#[command(version)]
+#[command(version, bin_name = "zizz")]
 struct Cli {
     /// Print what zizz would wait for, without waiting
     #[arg(short = 'n', long)]
@@ -45,10 +40,6 @@ struct Cli {
 
     /// A duration (5m), a clock time (14:30) or a date and time (2026-12-24T08:00)
     wait: String,
-}
-
-fn banner() -> String {
-    format!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
 }
 
 /// The command for a clock time argument, or why it is invalid
@@ -93,15 +84,8 @@ fn wait_command(arg: &str, dry_run: bool) -> Command {
 }
 
 /// Decides what zizz should do with its arguments
-fn command(args: &[String]) -> Command {
-    match Cli::try_parse_from(args) {
-        Ok(cli) => wait_command(&cli.wait, cli.dry_run),
-        Err(error) => match error.kind() {
-            ErrorKind::DisplayHelp => Command::Help,
-            ErrorKind::DisplayVersion => Command::Version,
-            _ => Command::Usage,
-        },
-    }
+fn command(args: &[String]) -> Result<Command, clap::Error> {
+    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run))
 }
 
 /// The line zizz prints for a valid duration
@@ -122,11 +106,14 @@ fn describe(wait: &Wait) -> String {
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
 
-    match command(&args) {
-        Command::Version => {
-            println!("{}", banner());
-            ExitCode::SUCCESS
+    let cmd = match command(&args) {
+        Ok(cmd) => cmd,
+        Err(error) => {
+            let _ = error.print();
+            return ExitCode::from(error.exit_code() as u8);
         }
+    };
+    match cmd {
         Command::DryRun(wait) => {
             println!("{}", describe(&wait));
             ExitCode::SUCCESS
@@ -163,10 +150,6 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Usage => {
-            eprintln!("{}", USAGE);
-            ExitCode::from(2)
-        }
         Command::InvalidDuration(input, error) => {
             eprintln!("zizz: invalid duration {input:?}: {error}");
             ExitCode::from(2)
@@ -181,16 +164,13 @@ fn main() -> ExitCode {
             );
             ExitCode::from(2)
         }
-        Command::Help => {
-            println!("{}", USAGE);
-            ExitCode::SUCCESS
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::error::ErrorKind;
     use zizz::{HOUR, MINUTE, SECOND};
 
     /// Builds an argument list the way `env::args` would
@@ -203,19 +183,21 @@ mod tests {
     }
 
     #[test]
-    fn banner_is_name_space_version() {
-        assert_eq!(banner(), concat!("zizz ", env!("CARGO_PKG_VERSION")));
-    }
-
-    #[test]
-    fn version_flag() {
-        assert_eq!(command(&argv(&["zizz", "--version"])), Command::Version);
+    fn version_flag_returns_display_version() {
+        assert_eq!(
+            command(&argv(&["zizz", "--version"])).unwrap_err().kind(),
+            ErrorKind::DisplayVersion
+        );
+        assert_eq!(
+            command(&argv(&["zizz", "-V"])).unwrap_err().kind(),
+            ErrorKind::DisplayVersion
+        );
     }
 
     #[test]
     fn bare_seconds() {
         assert_eq!(
-            command(&argv(&["zizz", "90"])),
+            command(&argv(&["zizz", "90"])).unwrap(),
             Command::Sleep(Wait::For(90 * SECOND))
         );
     }
@@ -223,7 +205,7 @@ mod tests {
     #[test]
     fn seconds_with_surrounding_whitespace() {
         assert_eq!(
-            command(&argv(&["zizz", " 90 "])),
+            command(&argv(&["zizz", " 90 "])).unwrap(),
             Command::Sleep(Wait::For(90 * SECOND))
         );
     }
@@ -231,20 +213,23 @@ mod tests {
     #[test]
     fn unit_suffix_gives_expected_output() {
         assert_eq!(
-            command(&argv(&["zizz", "5m"])),
+            command(&argv(&["zizz", "5m"])).unwrap(),
             Command::Sleep(Wait::For(5 * MINUTE))
         );
     }
 
     #[test]
-    fn dash_duration_returns_usage() {
-        assert_eq!(command(&argv(&["zizz", "-90"])), Command::Usage);
+    fn dash_duration_returns_unknown_argument() {
+        assert_eq!(
+            command(&argv(&["zizz", "-90"])).unwrap_err().kind(),
+            ErrorKind::UnknownArgument
+        );
     }
 
     #[test]
     fn negative_duration_returns_invalid_duration() {
         assert_eq!(
-            command(&argv(&["zizz", "--", "-90"])),
+            command(&argv(&["zizz", "--", "-90"])).unwrap(),
             Command::InvalidDuration(String::from("-90"), DurationError::MissingNumber)
         );
     }
@@ -252,7 +237,7 @@ mod tests {
     #[test]
     fn invalid_duration_error_strips_whitespace() {
         assert_eq!(
-            command(&argv(&["zizz", " 5x "])),
+            command(&argv(&["zizz", " 5x "])).unwrap(),
             Command::InvalidDuration(
                 String::from("5x"),
                 DurationError::UnknownUnit(String::from("x"))
@@ -263,7 +248,7 @@ mod tests {
     #[test]
     fn empty_operand_is_invalid() {
         assert_eq!(
-            command(&argv(&["zizz", ""])),
+            command(&argv(&["zizz", ""])).unwrap(),
             Command::InvalidDuration(String::new(), DurationError::Empty)
         );
     }
@@ -271,7 +256,7 @@ mod tests {
     #[test]
     fn too_large_for_u64_is_invalid() {
         assert_eq!(
-            command(&argv(&["zizz", "18446744073709551616"])),
+            command(&argv(&["zizz", "18446744073709551616"])).unwrap(),
             Command::InvalidDuration(
                 String::from("18446744073709551616"),
                 DurationError::TooLarge
@@ -282,7 +267,7 @@ mod tests {
     #[test]
     fn max_seconds_value_is_valid() {
         assert_eq!(
-            command(&argv(&["zizz", "18446744073"])),
+            command(&argv(&["zizz", "18446744073"])).unwrap(),
             Command::Sleep(Wait::For(18446744073 * SECOND))
         );
     }
@@ -290,7 +275,7 @@ mod tests {
     #[test]
     fn compound_duration_is_valid() {
         assert_eq!(
-            command(&argv(&["zizz", "1h30m"])),
+            command(&argv(&["zizz", "1h30m"])).unwrap(),
             Command::Sleep(Wait::For(HOUR + 30 * MINUTE))
         );
     }
@@ -298,19 +283,25 @@ mod tests {
     #[test]
     fn decimalised_duration_is_valid() {
         assert_eq!(
-            command(&argv(&["zizz", "1.5h"])),
+            command(&argv(&["zizz", "1.5h"])).unwrap(),
             Command::Sleep(Wait::For(HOUR + 30 * MINUTE))
         );
     }
 
     #[test]
-    fn no_operand_is_usage() {
-        assert_eq!(command(&argv(&["zizz"])), Command::Usage);
+    fn no_operand_returns_missing_required_argument() {
+        assert_eq!(
+            command(&argv(&["zizz"])).unwrap_err().kind(),
+            ErrorKind::MissingRequiredArgument
+        );
     }
 
     #[test]
-    fn two_operands_is_usage() {
-        assert_eq!(command(&argv(&["zizz", "1", "2"])), Command::Usage);
+    fn two_operands_returns_unknown_argument() {
+        assert_eq!(
+            command(&argv(&["zizz", "1", "2"])).unwrap_err().kind(),
+            ErrorKind::UnknownArgument
+        );
     }
 
     #[test]
@@ -319,15 +310,21 @@ mod tests {
     }
 
     #[test]
-    fn help_flag() {
-        assert_eq!(command(&argv(&["zizz", "--help"])), Command::Help);
-        assert_eq!(command(&argv(&["zizz", "-h"])), Command::Help);
+    fn help_flag_returns_display_help() {
+        assert_eq!(
+            command(&argv(&["zizz", "--help"])).unwrap_err().kind(),
+            ErrorKind::DisplayHelp
+        );
+        assert_eq!(
+            command(&argv(&["zizz", "-h"])).unwrap_err().kind(),
+            ErrorKind::DisplayHelp
+        );
     }
 
     #[test]
     fn dry_run_5_m_ok() {
         assert_eq!(
-            command(&argv(&["zizz", "--dry-run", "5m"])),
+            command(&argv(&["zizz", "--dry-run", "5m"])).unwrap(),
             Command::DryRun(Wait::For(5 * MINUTE))
         );
     }
@@ -335,7 +332,7 @@ mod tests {
     #[test]
     fn dry_run_5_x_returns_invalid_duration() {
         assert_eq!(
-            command(&argv(&["zizz", "--dry-run", "5x"])),
+            command(&argv(&["zizz", "--dry-run", "5x"])).unwrap(),
             Command::InvalidDuration(
                 String::from("5x"),
                 DurationError::UnknownUnit(String::from("x"))
@@ -344,30 +341,37 @@ mod tests {
     }
 
     #[test]
-    fn dry_run_5_m_6_m_returns_usage() {
+    fn dry_run_5_m_6_m_returns_unknown_argument() {
         assert_eq!(
-            command(&argv(&["zizz", "--dry-run", "5m", "6m"])),
-            Command::Usage
+            command(&argv(&["zizz", "--dry-run", "5m", "6m"]))
+                .unwrap_err()
+                .kind(),
+            ErrorKind::UnknownArgument
         );
     }
 
     #[test]
-    fn version_5m_returns_version() {
+    fn version_5m_returns_display_version() {
         assert_eq!(
-            command(&argv(&["zizz", "--version", "5m"])),
-            Command::Version
+            command(&argv(&["zizz", "--version", "5m"]))
+                .unwrap_err()
+                .kind(),
+            ErrorKind::DisplayVersion
         );
     }
 
     #[test]
-    fn dry_run_with_no_duration_returns_usage() {
-        assert_eq!(command(&argv(&["zizz", "--dry-run"])), Command::Usage);
+    fn dry_run_with_no_duration_returns_missing_required_argument() {
+        assert_eq!(
+            command(&argv(&["zizz", "--dry-run"])).unwrap_err().kind(),
+            ErrorKind::MissingRequiredArgument
+        );
     }
 
     #[test]
     fn wait_until_14_30_ok() {
         assert_eq!(
-            command(&argv(&["zizz", "14:30"])),
+            command(&argv(&["zizz", "14:30"])).unwrap(),
             Command::Sleep(Wait::Until(civil::time(14, 30, 0, 0)))
         );
     }
@@ -375,7 +379,7 @@ mod tests {
     #[test]
     fn dry_run_wait_until_14_30_ok() {
         assert_eq!(
-            command(&argv(&["zizz", "--dry-run", "14:30"])),
+            command(&argv(&["zizz", "--dry-run", "14:30"])).unwrap(),
             Command::DryRun(Wait::Until(civil::time(14, 30, 0, 0)))
         );
     }
@@ -383,7 +387,7 @@ mod tests {
     #[test]
     fn wait_until_space_14_30_space_ok() {
         assert_eq!(
-            command(&argv(&["zizz", " 14:30 "])),
+            command(&argv(&["zizz", " 14:30 "])).unwrap(),
             Command::Sleep(Wait::Until(civil::time(14, 30, 0, 0)))
         );
     }
@@ -391,7 +395,7 @@ mod tests {
     #[test]
     fn wait_until_25_00_returns_invalid_clock_time() {
         assert_eq!(
-            command(&argv(&["zizz", "25:00"])),
+            command(&argv(&["zizz", "25:00"])).unwrap(),
             Command::InvalidClockTime(String::from("25:00"))
         );
     }
@@ -399,7 +403,7 @@ mod tests {
     #[test]
     fn wait_until_1_h_30_returns_invalid_clock_time() {
         assert_eq!(
-            command(&argv(&["zizz", "1h:30"])),
+            command(&argv(&["zizz", "1h:30"])).unwrap(),
             Command::InvalidClockTime(String::from("1h:30"))
         );
     }
@@ -415,7 +419,7 @@ mod tests {
     #[test]
     fn sleep_until_date_time_ok() {
         assert_eq!(
-            command(&argv(&["zizz", "2026-12-24T08:00"])),
+            command(&argv(&["zizz", "2026-12-24T08:00"])).unwrap(),
             Command::Sleep(Wait::UntilDateTime(
                 civil::date(2026, 12, 24).at(8, 0, 0, 0)
             ))
@@ -425,7 +429,7 @@ mod tests {
     #[test]
     fn dry_run_wait_until_date_time() {
         assert_eq!(
-            command(&argv(&["zizz", "--dry-run", "2026-12-24T08:00:00"])),
+            command(&argv(&["zizz", "--dry-run", "2026-12-24T08:00:00"])).unwrap(),
             Command::DryRun(Wait::UntilDateTime(
                 civil::date(2026, 12, 24).at(8, 0, 0, 0)
             ))
@@ -435,7 +439,7 @@ mod tests {
     #[test]
     fn wait_until_impossible_date_time_returns_invalid_date_time() {
         assert_eq!(
-            command(&argv(&["zizz", "2026-13-24T08:00"])),
+            command(&argv(&["zizz", "2026-13-24T08:00"])).unwrap(),
             Command::InvalidDateTime(String::from("2026-13-24T08:00"))
         );
     }
@@ -453,7 +457,7 @@ mod tests {
     #[test]
     fn uppercase_t_unit_returns_unknown_unit() {
         assert_eq!(
-            command(&argv(&["zizz", "5T"])),
+            command(&argv(&["zizz", "5T"])).unwrap(),
             Command::InvalidDuration(
                 String::from("5T"),
                 DurationError::UnknownUnit(String::from("T"))
@@ -464,7 +468,7 @@ mod tests {
     #[test]
     fn running_dash_n_5_m_ok() {
         assert_eq!(
-            command(&argv(&["zizz", "-n", "5m"])),
+            command(&argv(&["zizz", "-n", "5m"])).unwrap(),
             Command::DryRun(Wait::For(5 * MINUTE))
         );
     }
@@ -472,18 +476,16 @@ mod tests {
     #[test]
     fn running_5_m_dry_run_ok() {
         assert_eq!(
-            command(&argv(&["zizz", "5m", "--dry-run"])),
+            command(&argv(&["zizz", "5m", "--dry-run"])).unwrap(),
             Command::DryRun(Wait::For(5 * MINUTE))
         );
     }
 
     #[test]
-    fn running_dash_capital_v_ok() {
-        assert_eq!(command(&argv(&["zizz", "-V"])), Command::Version);
-    }
-
-    #[test]
-    fn running_dash_d_5_m_returns_usage() {
-        assert_eq!(command(&argv(&["zizz", "-d", "5m"])), Command::Usage);
+    fn running_dash_d_5_m_returns_unknown_argument() {
+        assert_eq!(
+            command(&argv(&["zizz", "-d", "5m"])).unwrap_err().kind(),
+            ErrorKind::UnknownArgument
+        );
     }
 }
