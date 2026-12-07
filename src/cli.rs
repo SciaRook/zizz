@@ -6,11 +6,11 @@ use zizz::{DurationError, parse_clock_time, parse_date_time, parse_duration};
 
 #[derive(Debug, PartialEq)]
 pub enum Wait {
-    /// A number of nanoseconds, from `zizz 5m`
+    /// A number of nanoseconds, from `zizz 5m`.
     For(u64),
-    /// A given date/time, from `zizz 14:30`
+    /// A given clock time, from `zizz 14:30`.
     Until(civil::Time),
-    /// A given datetime, from `zizz 2026-07-12T10:00`
+    /// A given date-time, from `zizz 2026-07-12T10:00`.
     UntilDateTime(civil::DateTime),
 }
 
@@ -23,7 +23,7 @@ pub enum Command {
     InvalidDateTime(String),
 }
 
-/// Sleep for a duration, until a clock time, or until a date and time
+/// Sleep for a duration, until a clock time, or until a date-time
 #[derive(Parser)]
 #[command(
     version,
@@ -31,20 +31,20 @@ pub enum Command {
     after_help = "Examples:\n  zizz 90\n  zizz 1h30m\n  zizz 14:30\n  zizz --dry-run 2026-12-24T08:00"
 )]
 struct Cli {
-    /// Print what zizz would wait for, without waiting
+    /// Print what zizz would wait for, without waiting.
     #[arg(short = 'n', long)]
     dry_run: bool,
 
-    /// A duration (5m), a clock time (14:30) or a date and time (2026-12-24T08:00)
+    /// A duration, a clock time, or a date-time.
     wait: String,
 }
 
-/// Decides what zizz should do with its arguments
+/// Decides what zizz should do with its arguments.
 pub fn parse(args: &[String]) -> Result<Command, clap::Error> {
     Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run))
 }
 
-/// The command for what to wait for
+/// The command for what to wait for.
 fn wait_command(arg: &str, dry_run: bool) -> Command {
     let parsed = if arg.contains(['T', 't']) && (arg.contains('-') || arg.contains(':')) {
         parse_date_time_wait(arg)
@@ -61,7 +61,7 @@ fn wait_command(arg: &str, dry_run: bool) -> Command {
     }
 }
 
-/// The command for a clock time argument, or why it is invalid
+/// The command for a clock time argument, or why it is invalid.
 fn parse_clock_wait(arg: &str) -> Result<Wait, Command> {
     let time_val = arg.trim();
     parse_clock_time(time_val)
@@ -69,7 +69,7 @@ fn parse_clock_wait(arg: &str) -> Result<Wait, Command> {
         .ok_or_else(|| Command::InvalidClockTime(time_val.to_string()))
 }
 
-/// The command for a duration argument, or why it is invalid
+/// The command for a duration argument, or why it is invalid.
 fn parse_duration_wait(arg: &str) -> Result<Wait, Command> {
     let time_val = arg.trim();
     parse_duration(time_val)
@@ -77,7 +77,7 @@ fn parse_duration_wait(arg: &str) -> Result<Wait, Command> {
         .map_err(|error| Command::InvalidDuration(time_val.to_string(), error))
 }
 
-/// The command for a datetime argument, or why it is invalid
+/// The command for a datetime argument, or why it is invalid.
 fn parse_date_time_wait(arg: &str) -> Result<Wait, Command> {
     let datetime_val = arg.trim();
     parse_date_time(datetime_val)

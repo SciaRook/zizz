@@ -5,7 +5,21 @@ use jiff::{ZonedDateTime, civil};
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
-/// The time of day in `input`, written `H:MM` or `HH:MM` or `HH:MM:SS`, such as `9:05` or `14:30` or `23:59:59`.
+/// Parses a 24-hour wall-clock time formatted as `H:MM` or `HH:MM` or `HH:MM:SS`.
+///
+/// Leading and trailing whitespace is ignored. Returns `None` if the format or any field
+/// is out of range. For example, `24:00` or `14:60`.
+///
+/// # Examples
+///
+/// ```
+/// use jiff::civil;
+/// use zizz::parse_clock_time;
+///
+/// assert_eq!(parse_clock_time("9:05"), Some(civil::time(9, 5, 0, 0)));
+/// assert_eq!(parse_clock_time("23:59:59"), Some(civil::time(23, 59, 59, 0)));
+/// assert_eq!(parse_clock_time("25:00"), None);
+/// ```
 pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
     let time_inputs: Vec<&str> = input.trim().split(":").collect();
 
@@ -25,13 +39,23 @@ pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
     }
 }
 
-/// The datetime in `input`, written `YYYY-MM-DDTHH:MM` or
-/// `YYYY-MM-DDTHH:MM:SS`, such as `2026-06-12T22:00`.
+/// Parses a civil date-time formatted as `YYYY-MM-DDTH:MM`, `YYYY-MM-DDTHH:MM`,
+/// or `YYYY-MM-DDTHH:MM:SS`.
+///
+/// Requires an uppercase `T` separator and rejects timezone offsets or trailing `Z`.
+/// Leading and trailing whitespace is ignored.
+///
+/// # Examples
 ///
 /// ```
 /// use jiff::civil;
 /// use zizz::parse_date_time;
-/// assert_eq!(parse_date_time("2026-12-24T08:00"), Some(civil::date(2026, 12, 24).at(8, 0, 0, 0)));
+///
+/// assert_eq!(
+///     parse_date_time("2026-12-24T08:00"),
+///     Some(civil::date(2026, 12, 24).at(8, 0, 0, 0))
+/// );
+/// assert_eq!(parse_date_time("2026-02-29T08:00"), None);
 /// ```
 pub fn parse_date_time(input: &str) -> Option<civil::DateTime> {
     let (date, time) = input.trim().split_once('T')?;
@@ -40,7 +64,33 @@ pub fn parse_date_time(input: &str) -> Option<civil::DateTime> {
     Some(date.to_datetime(time))
 }
 
-/// How long from `now` until a clock in `now`'s time zone next shows `target`.
+/// Calculates the duration from `now` until a clock in `now`'s time zone next shows `target`.
+///
+/// If `target` has already occurred today (or equals `now`'s current clock time), this resolves
+/// to the next occurrence tomorrow. Daylight saving time transitions are respected:
+///
+/// - **Fall-back folds:** picks the first occurrence if it is still in the future, otherwise
+///   the second occurrence.
+/// - **Spring-forward gaps:** shifts skipped wall-clock times forward by the gap duration.
+///   For example, `02:30` becomes `03:30`.
+///
+/// # Errors
+///
+/// Returns a [`jiff::Error`] if advancing to tomorrow or resolving the target timestamp
+/// overflows `jiff`'s supported date-time range.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+/// use jiff::{ZonedDateTime, civil};
+/// use zizz::until_clock_time;
+///
+/// let now: ZonedDateTime = "2026-12-07T10:00[Europe/Brussels]".parse()?;
+/// let wait = until_clock_time(&now, civil::time(14, 30, 0, 0))?;
+/// assert_eq!(wait, Duration::from_secs(4 * 3600 + 30 * 60));
+/// # Ok::<(), jiff::Error>(())
+/// ```
 pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Duration, jiff::Error> {
     let mut next: ZonedDateTime = when_clock_shows(now, now.date(), target)?;
 
@@ -53,8 +103,32 @@ pub fn until_clock_time(now: &ZonedDateTime, target: civil::Time) -> Result<Dura
     Duration::try_from(now.duration_until(&next))
 }
 
-/// How long from `now` until a clock in `now`'s time zone shows `target`,
-/// or `None` if that time has passed
+/// Calculates the duration from `now` until a clock in `now`'s time zone shows `target`,
+/// returning `Ok(None)` if `target` is at or before `now`.
+///
+/// Ambiguous or skipped wall-clock times during daylight saving time transitions are resolved
+/// using the same rules as [`until_clock_time`].
+///
+/// # Errors
+///
+/// Returns a [`jiff::Error`] if resolving `target` in `now`'s time zone overflows `jiff`'s
+/// supported timestamp range.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+/// use jiff::{ZonedDateTime, civil};
+/// use zizz::until_date_time;
+///
+/// let now: ZonedDateTime = "2026-12-07T10:00[Europe/Brussels]".parse()?;
+/// let future = civil::date(2026, 12, 7).at(12, 0, 0, 0);
+/// let past = civil::date(2026, 12, 7).at(9, 0, 0, 0);
+///
+/// assert_eq!(until_date_time(&now, future)?, Some(Duration::from_secs(2 * 3600)));
+/// assert_eq!(until_date_time(&now, past)?, None);
+/// # Ok::<(), jiff::Error>(())
+/// ```
 pub fn until_date_time(
     now: &ZonedDateTime,
     target: civil::DateTime,

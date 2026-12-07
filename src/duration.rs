@@ -2,31 +2,33 @@
 
 use std::fmt;
 
-/// One second, in nanoseconds
+/// One second, in nanoseconds.
 pub const SECOND: u64 = 1_000_000_000;
-/// One minute, in nanoseconds
+/// One minute, in nanoseconds.
 pub const MINUTE: u64 = 60 * SECOND;
-/// One hour, in nanoseconds
+/// One hour, in nanoseconds.
 pub const HOUR: u64 = 60 * MINUTE;
-/// One day, in nanoseconds
+/// One day, in nanoseconds.
 pub const DAY: u64 = 24 * HOUR;
 
-/// Every way a duration can fail to parse
+/// Errors returned when parsing a duration string fails.
 #[derive(Debug, PartialEq)]
 pub enum DurationError {
-    /// The input was empty
+    /// The input was empty.
     Empty,
-    /// There is no number where one was expected
+    /// There is no number where one was expected.
     MissingNumber,
-    ///The text after the number is not a unit zizz knows
+    /// The text after the number is not a unit `zizz` recognizes.
     UnknownUnit(String),
-    /// The duration does not fit in a `u64` number of nanoseconds
+    /// The duration does not fit in a `u64` number of nanoseconds (about 584 years).
     TooLarge,
-    /// A bare number came after seconds, no smaller unit exists for it
+    /// A bare number came after seconds, no smaller unit exists for it.
     MissingUnit,
-    /// A number has more than one decimal point
+    /// A number has more than one decimal point.
     ExtraPoint(String),
 }
+
+impl std::error::Error for DurationError {}
 
 impl fmt::Display for DurationError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -45,24 +47,34 @@ impl fmt::Display for DurationError {
     }
 }
 
-/// Nanoseconds in a duration such as `90`, `30s`, `5m`, or `2h`.
+/// Parses a human-readable duration string into nanoseconds.
+///
+/// Accepts bare seconds (`"90"`), decimal values (`"1.5h"`), compound expressions
+/// (`"1h30m"`, `"1h 30m 15s"`), and the following case-sensitive units:
+///
+/// - **Seconds:** `s`, `sec`, `secs`, `second`, `seconds`
+/// - **Minutes:** `m`, `min`, `mins`, `minute`, `minutes`
+/// - **Hours:** `h`, `hr`, `hour`, `hours`
+/// - **Days:** `d`, `day`, `days`
+///
+/// A bare number without a unit defaults to [`SECOND`], or to the next smaller unit
+/// when following a larger one. For example, `"1h30"` parses as 1 hour and 30 minutes.
+/// Callers must trim leading whitespace before calling this function.
+///
+/// # Errors
+///
+/// Returns a [`DurationError`] if the input is empty, has leading whitespace or a missing
+/// number, contains an unrecognized unit, includes more than one decimal point in a number,
+/// places a bare number after seconds, or overflows `u64` nanoseconds.
+///
+/// # Examples
 ///
 /// ```
-/// use zizz::MINUTE;
-/// assert_eq!(zizz::parse_duration("5m"), Ok(5 * MINUTE));
-/// ```
+/// use zizz::{DurationError, HOUR, MINUTE, parse_duration};
 ///
-/// You are also able to parse compound durations such as `1h30m`.
-/// ```
-/// use zizz::{HOUR, MINUTE};
-/// assert_eq!(zizz::parse_duration("1h30m"), Ok(HOUR + 30 * MINUTE));
-/// ```
-///
-/// Callers must trim their inputs. No leading whitespace is allowed.
-///
-/// ```
-/// use zizz::DurationError;
-/// assert_eq!(zizz::parse_duration(" 5m"), Err(DurationError::MissingNumber))
+/// assert_eq!(parse_duration("5m"), Ok(5 * MINUTE));
+/// assert_eq!(parse_duration("1h30m"), Ok(HOUR + 30 * MINUTE));
+/// assert_eq!(parse_duration(" 5m"), Err(DurationError::MissingNumber));
 /// ```
 pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     if input.is_empty() {
@@ -119,11 +131,7 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     Ok(total)
 }
 
-/// The unit multiplier in nanoseconds for a number written without a unit,
-/// such as the `90` in `90` (seconds) or the `30` in `1h30` (minutes).
-///
-/// Defaults to `SECOND` when there is no preceding unit, and returns `None`
-/// after `SECOND` since no smaller unit exists.
+/// The unit multiplier in nanoseconds for a number written without a unit.
 fn bare_number_unit(previous: Option<u64>) -> Option<u64> {
     match previous {
         None => Some(SECOND),
@@ -149,14 +157,6 @@ fn fraction_nanos(fraction: &str, mult: u64) -> u64 {
 }
 
 /// Split a duration string into its constituent parts.
-///
-/// # Arguments
-///
-/// * `duration` - The duration string to parse, such as `1h30m`.
-///
-/// # Returns
-///
-/// * (&str, &str, &str) - A tuple containing digits (`1`), unit (`h`), and after_units (`30m`).
 fn split_duration(duration: &str) -> (&str, &str, &str) {
     let mut end = 0;
     let mut seen_point = false;

@@ -10,6 +10,7 @@ use crate::cli::{Command, Wait};
 /// How often zizz wakes up while sleeping
 const TICK: Duration = Duration::from_millis(50);
 
+/// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
     let mut output = Countdown::default();
 
@@ -70,7 +71,7 @@ fn sleep_for(wait: Duration, output: &mut Countdown) {
     sleep_until(Instant::now() + wait, TICK, output);
 }
 
-/// The line zizz prints for a valid duration
+/// The line zizz prints for a dry-run [`Wait`].
 fn describe(wait: &Wait) -> String {
     match wait {
         Wait::For(nanos) => {

@@ -11,6 +11,10 @@ pub trait Output {
     fn finish(&mut self);
 }
 
+/// Renders a live remaining-seconds countdown in place on `stderr`.
+///
+/// Updates are overwritten on a single terminal line and the line is
+/// cleared when [`Output::finish`] is called.
 #[derive(Default)]
 pub struct Countdown {
     shown: String,
@@ -36,6 +40,11 @@ impl Output for Countdown {
 }
 
 /// Sleeps until `deadline`, updating `output` at least once every `tick`.
+///
+/// If `deadline` has already passed, [`Output::finish`] is called immediately without
+/// sleeping or calling [`Output::tick`].
+///
+/// # Examples
 ///
 /// ```
 /// use std::time::{Duration, Instant};
