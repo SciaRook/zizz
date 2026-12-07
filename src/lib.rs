@@ -72,15 +72,45 @@ fn fraction_nanos(fraction: &str, mult: u64) -> u64 {
     nanos
 }
 
-/// Sleeps until `deadline`, waking up at least once every `tick`.
-pub fn sleep_until(deadline: Instant, tick: Duration) {
+#[derive(Default)]
+pub struct Countdown {
+    shown: String,
+}
+
+impl Output for Countdown {
+    fn tick(&mut self, remaining: Duration) {
+        let output_text = countdown_text(remaining);
+
+        if self.shown != output_text {
+            self.shown = output_text;
+            eprint!("\r\x1b[K{}", self.shown)
+        }
+    }
+
+    fn finish(&mut self) {
+        eprint!("\r\x1b[K")
+    }
+}
+
+/// Displays progress updates while `zizz` is sleeping.
+pub trait Output {
+    /// Updates the display with the time `remaining` before the deadline.
+    fn tick(&mut self, remaining: Duration);
+    /// Cleans up or finalizes the display once sleeping ends.
+    fn finish(&mut self);
+}
+
+/// Sleeps until `deadline`, updating `output` at least once every `tick`.
+pub fn sleep_until(deadline: Instant, tick: Duration, output: &mut dyn Output) {
     loop {
         let remaining_time = deadline.saturating_duration_since(Instant::now());
 
         if remaining_time.is_zero() {
+            output.finish();
             return;
         }
 
+        output.tick(remaining_time);
         thread::sleep(remaining_time.min(tick));
     }
 }
@@ -323,9 +353,36 @@ pub fn parse_duration(input: &str) -> Result<u64, DurationError> {
     Ok(total)
 }
 
+fn countdown_text(remaining: Duration) -> String {
+    let mut seconds_part = remaining.as_secs();
+    let nanos_part = remaining.subsec_nanos();
+
+    if nanos_part > 0 {
+        seconds_part += 1;
+    }
+
+    format!("{seconds_part}s left")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Default)]
+    struct Recorder {
+        ticks: Vec<Duration>,
+        finished: bool,
+    }
+
+    impl Output for Recorder {
+        fn tick(&mut self, remaining: Duration) {
+            self.ticks.push(remaining);
+        }
+
+        fn finish(&mut self) {
+            self.finished = true;
+        }
+    }
 
     fn brussels(text: &str) -> ZonedDateTime {
         format!("{text}[Europe/Brussels]").parse().unwrap()
@@ -749,16 +806,35 @@ mod tests {
     fn sleep_until_deadline_200_ms_tick_50_ms_takes_200_ms() {
         let start = Instant::now();
         let deadline = start + Duration::from_millis(200);
-        sleep_until(deadline, Duration::from_millis(50));
+        let mut recorder = Recorder::default();
+        sleep_until(deadline, Duration::from_millis(50), &mut recorder);
         let elapsed = start.elapsed();
 
         assert!(elapsed >= Duration::from_millis(200));
     }
 
     #[test]
-    fn sleep_until_passed_deadline_returns() {
+    fn sleep_until_passed_deadline_finishes_without_ticks() {
         let deadline = Instant::now();
-        sleep_until(deadline, Duration::from_millis(50));
+        let mut recorder = Recorder::default();
+        sleep_until(deadline, Duration::from_millis(50), &mut recorder);
+
+        assert!(recorder.ticks.is_empty());
+        assert!(recorder.finished);
+    }
+
+    #[test]
+    fn sleep_until_ticks_with_time_left_then_finishes() {
+        let wait = Duration::from_millis(100);
+        let deadline = Instant::now() + wait;
+        let mut recorder = Recorder::default();
+        sleep_until(deadline, Duration::from_millis(50), &mut recorder);
+
+        assert!(!recorder.ticks.is_empty());
+        for remaining in &recorder.ticks {
+            assert!(*remaining <= wait);
+        }
+        assert!(recorder.finished);
     }
 
     #[test]
@@ -1012,5 +1088,20 @@ mod tests {
             until_date_time(&now, civil::date(2026, 12, 7).at(10, 0, 0, 0)).unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn countdown_text_rounds_up() {
+        assert_eq!(countdown_text(Duration::from_millis(4200)), "5s left");
+    }
+
+    #[test]
+    fn countdown_text_whole_second() {
+        assert_eq!(countdown_text(Duration::from_secs(3)), "3s left");
+    }
+
+    #[test]
+    fn countdown_text_min_shows_1_s() {
+        assert_eq!(countdown_text(Duration::from_nanos(1)), "1s left");
     }
 }

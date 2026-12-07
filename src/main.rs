@@ -4,7 +4,7 @@ use std::env;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use zizz::{
-    DurationError, parse_clock_time, parse_date_time, parse_duration, sleep_until,
+    Countdown, DurationError, parse_clock_time, parse_date_time, parse_duration, sleep_until,
     until_clock_time, until_date_time,
 };
 
@@ -117,6 +117,8 @@ fn main() -> ExitCode {
             return ExitCode::from(error.exit_code() as u8);
         }
     };
+
+    let mut output = Countdown::default();
     match cmd {
         Command::DryRun(wait) => {
             println!("{}", describe(&wait));
@@ -124,12 +126,12 @@ fn main() -> ExitCode {
         }
         Command::Sleep(Wait::For(nanos)) => {
             let deadline = Instant::now() + Duration::from_nanos(nanos);
-            sleep_until(deadline, TICK);
+            sleep_until(deadline, TICK, &mut output);
             ExitCode::SUCCESS
         }
         Command::Sleep(Wait::Until(time)) => match until_clock_time(&ZonedDateTime::now(), time) {
             Ok(wait) => {
-                sleep_until(Instant::now() + wait, TICK);
+                sleep_until(Instant::now() + wait, TICK, &mut output);
                 ExitCode::SUCCESS
             }
             Err(error) => {
@@ -140,7 +142,7 @@ fn main() -> ExitCode {
         Command::Sleep(Wait::UntilDateTime(date_time)) => {
             match until_date_time(&ZonedDateTime::now(), date_time) {
                 Ok(Some(wait)) => {
-                    sleep_until(Instant::now() + wait, TICK);
+                    sleep_until(Instant::now() + wait, TICK, &mut output);
                     ExitCode::SUCCESS
                 }
                 Ok(None) => {
