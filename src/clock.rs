@@ -5,7 +5,7 @@ use std::time::Duration;
 
 /// The time of day in `input`, written `H:MM` or `HH:MM` or `HH:MM:SS`, such as `9:05` or `14:30` or `23:59:59`.
 pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
-    let time_inputs: Vec<&str> = input.split(":").collect();
+    let time_inputs: Vec<&str> = input.trim().split(":").collect();
 
     match time_inputs[..] {
         [hour, minute] if valid_time_parts(hour, minute, "00") => {
@@ -32,7 +32,7 @@ pub fn parse_clock_time(input: &str) -> Option<civil::Time> {
 /// assert_eq!(parse_date_time("2026-12-24T08:00"), Some(civil::date(2026, 12, 24).at(8, 0, 0, 0)));
 /// ```
 pub fn parse_date_time(input: &str) -> Option<civil::DateTime> {
-    let (date, time) = input.split_once('T')?;
+    let (date, time) = input.trim().split_once('T')?;
     let date = parse_date(date)?;
     let time = parse_clock_time(time)?;
     Some(date.to_datetime(time))
