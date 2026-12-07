@@ -1,5 +1,5 @@
 # zizz
-[![CI](https://github.com/TheOriginalBob0705/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/TheOriginalBob0705/zizz/actions/workflows/ci.yml)
+[![CI](https://github.com/SciaIsHere/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/SciaIsHere/zizz/actions/workflows/ci.yml)
 
 A sleep command you can watch.
 
