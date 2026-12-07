@@ -58,6 +58,18 @@ fn cli_exact_outputs_and_exit_codes() {
             "",
             "zizz: invalid clock time \"25:00\", expected H:MM or H:MM:SS\n",
         ),
+        (
+            &["2026-13-24T08:00"],
+            2,
+            "",
+            "zizz: invalid date and time \"2026-13-24T08:00\", expected YYYY-MM-DDTH:MM or YYYY-MM-DDTH:MM:SS\n",
+        ),
+        (
+            &["2026-12-24t08:00"],
+            2,
+            "",
+            "zizz: invalid date and time \"2026-12-24t08:00\", expected YYYY-MM-DDTH:MM or YYYY-MM-DDTH:MM:SS\n",
+        ),
     ];
 
     for (args, expected_code, expected_out, expected_err) in cases {

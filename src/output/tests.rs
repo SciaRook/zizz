@@ -67,6 +67,13 @@ fn countdown_text_cases() {
         (Duration::from_millis(4200), "5s left"), // rounds up
         (Duration::from_secs(3), "3s left"),      // whole second
         (Duration::from_nanos(1), "1s left"),     // min shows 1s
+        (
+            Duration::from_secs(60) + Duration::from_nanos(1),
+            "61s left",
+        ), // fractional rollover
+        (Duration::from_secs(90), "90s left"),
+        (Duration::from_secs(3661), "3661s left"),
+        (Duration::from_secs(90_061), "90061s left"),
     ];
 
     for (duration, expected) in cases {

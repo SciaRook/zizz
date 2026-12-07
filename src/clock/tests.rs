@@ -58,12 +58,15 @@ fn clock_times_that_parse() {
     let cases = [
         ("14:30", "14:30"),
         ("9:05", "09:05"),
+        ("0:00", "00:00"),
         ("00:00", "00:00"),
+        ("0:00:00", "00:00:00"),
         ("23:59", "23:59"),
         ("14:30:00", "14:30:00"),
         ("14:13:15", "14:13:15"),
         ("9:05:59", "09:05:59"),
         ("23:59:59", "23:59:59"),
+        (" 14:30 ", "14:30"),
     ];
 
     for (input, expected) in cases {
@@ -120,6 +123,10 @@ fn date_times_that_parse() {
             civil::date(2026, 12, 24).at(8, 30, 15, 0),
         ),
         ("2028-02-29T08:00", civil::date(2028, 2, 29).at(8, 0, 0, 0)),
+        (
+            " 2026-12-24T8:00 ",
+            civil::date(2026, 12, 24).at(8, 0, 0, 0),
+        ),
     ];
 
     for (input, expected) in cases {
@@ -150,6 +157,7 @@ fn date_times_that_do_not_parse() {
         "2026-12-+24T08:00",
         "2026-12s24T08:00",
         "2026-02-29T08:00",
+        "2100-02-29T08:00",
         "2026-12-24T",
         "2026-12-24T24:00",
         "2026-12-24T08:00+01:00",
@@ -185,4 +193,31 @@ fn until_date_time_cases() {
             "failed for target={target}"
         );
     }
+
+    let gap_now = brussels("2026-03-29T01:50+01:00");
+    let gap_cases = [
+        // Exact start of skipped hour (02:00 -> resolves to 03:00+02:00, 10 mins from 01:50+01:00)
+        ("2026-03-29T02:00", Some(Duration::from_secs(10 * 60))),
+        // Middle of skipped hour (02:30 -> resolves to 03:30+02:00, 40 mins from 01:50+01:00)
+        ("2026-03-29T02:30", Some(Duration::from_secs(40 * 60))),
+        // End of skipped hour (02:59 -> resolves to 03:59+02:00, 69 mins from 01:50+01:00)
+        ("2026-03-29T02:59", Some(Duration::from_secs(69 * 60))),
+        // Multi=day span crossing the spring-forward transition (47 hours)
+        ("2026-03-31T01:50", Some(Duration::from_secs(47 * 3600))),
+    ];
+
+    for (target, expected) in gap_cases {
+        assert_eq!(
+            until_date_time(&gap_now, dt(target)).unwrap(),
+            expected,
+            "failed for target={target}"
+        );
+    }
+
+    // 2026-10-25T02:30 resolves to the first occurrence (+02:00), 40 mins from 01:50+02:00
+    let fold_now = brussels("2026-10-25T01:50+02:00");
+    assert_eq!(
+        until_date_time(&fold_now, dt("2026-10-25T02:30")).unwrap(),
+        Some(Duration::from_secs(40 * 60))
+    );
 }

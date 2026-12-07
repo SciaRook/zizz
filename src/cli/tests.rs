@@ -72,6 +72,15 @@ fn parse_valid_commands() {
             &["zizz", "2026-13-24T08:00"],
             InvalidDateTime("2026-13-24T08:00".into()),
         ),
+        (
+            &["zizz", "2026-12-24T"],
+            InvalidDateTime("2026-12-24T".into()),
+        ),
+        (
+            &["zizz", "2026-12-24t08:00"],
+            InvalidDateTime("2026-12-24t08:00".into()),
+        ),
+        (&["zizz", "14:30T"], InvalidDateTime("14:30T".into())),
     ];
 
     for (args, expected) in cases {
