@@ -32,7 +32,11 @@ enum Command {
 
 /// Sleep for a duration, until a clock time, or until a date and time
 #[derive(Parser)]
-#[command(version, bin_name = "zizz")]
+#[command(
+    version,
+    bin_name = "zizz",
+    after_help = "Examples:\n  zizz 90\n  zizz 1h30m\n  zizz 14:30\n  zizz --dry-run 2026-12-24T08:00"
+)]
 struct Cli {
     /// Print what zizz would wait for, without waiting
     #[arg(short = 'n', long)]
