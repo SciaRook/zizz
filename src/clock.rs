@@ -1,3 +1,5 @@
+//! Parsing and timezone-aware duration calculations for civil clock times and date-times.
+
 use jiff::tz::AmbiguousOffset;
 use jiff::{ZonedDateTime, civil};
 use std::ops::RangeInclusive;

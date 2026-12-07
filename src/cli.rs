@@ -1,3 +1,5 @@
+//! Command-line argument definitions and parsing into structured wait commands.
+
 use clap::Parser;
 use jiff::civil;
 use zizz::{DurationError, parse_clock_time, parse_date_time, parse_duration};

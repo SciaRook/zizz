@@ -1,3 +1,5 @@
+//! Execution of parsed CLI commands, dry-run formatting, and process exit codes.
+
 use jiff::ZonedDateTime;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};

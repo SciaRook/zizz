@@ -1,3 +1,5 @@
+//! Sleep loop execution and terminal countdown progress rendering.
+
 use std::thread;
 use std::time::{Duration, Instant};
 

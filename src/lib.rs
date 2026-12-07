@@ -1,3 +1,5 @@
+//! Core library for parsing durations and target times and sleeping with live countdown output.
+
 mod clock;
 mod duration;
 mod output;

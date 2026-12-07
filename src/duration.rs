@@ -1,3 +1,5 @@
+//! Parsing and error types for human-readable duration strings (e.g., `90`, `5m`, `1h30m`).
+
 use std::fmt;
 
 /// One second, in nanoseconds

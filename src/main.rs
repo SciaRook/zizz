@@ -1,3 +1,5 @@
+//! Entry point for `zizz`.
+
 mod cli;
 mod run;
 
