@@ -82,13 +82,17 @@ impl Output for Countdown {
         let output_text = countdown_text(remaining);
 
         if self.shown != output_text {
+            let padding = " ".repeat(self.shown.len().saturating_sub(output_text.len()));
+            eprint!("\r{output_text}{padding}");
             self.shown = output_text;
-            eprint!("\r\x1b[K{}", self.shown)
         }
     }
 
     fn finish(&mut self) {
-        eprint!("\r\x1b[K")
+        if !self.shown.is_empty() {
+            let spaces = " ".repeat(self.shown.len());
+            eprint!("\r{spaces}\r");
+        }
     }
 }
 
