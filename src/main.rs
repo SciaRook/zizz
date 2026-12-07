@@ -77,7 +77,7 @@ fn parse_date_time_wait(arg: &str) -> Result<Wait, Command> {
 
 /// The command for what to wait for
 fn wait_command(arg: &str, dry_run: bool) -> Command {
-    let parsed = if arg.contains('T') {
+    let parsed = if arg.contains('T') && (arg.contains('-') || arg.contains(':')) {
         parse_date_time_wait(arg)
     } else if arg.contains(':') {
         parse_clock_wait(arg)
@@ -168,8 +168,8 @@ fn main() -> ExitCode {
                     eprintln!("zizz: {date_time} has already passed");
                     ExitCode::FAILURE
                 }
-                Err(error) => {
-                    eprintln!("zizz: {error}");
+                Err(_) => {
+                    eprintln!("zizz: {date_time} is too far in the future");
                     ExitCode::FAILURE
                 }
             }
@@ -462,6 +462,17 @@ mod tests {
                 civil::date(2026, 12, 24).at(8, 0, 0, 0)
             )),
             "would sleep until 2026-12-24T08:00:00"
+        );
+    }
+
+    #[test]
+    fn uppercase_t_unit_returns_unknown_unit() {
+        assert_eq!(
+            command(&argv(&["zizz", "5T"])),
+            Command::InvalidDuration(
+                String::from("5T"),
+                DurationError::UnknownUnit(String::from("T"))
+            )
         );
     }
 }
