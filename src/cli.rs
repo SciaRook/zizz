@@ -44,7 +44,7 @@ pub fn parse(args: &[String]) -> Result<Command, clap::Error> {
 
 /// The command for what to wait for
 fn wait_command(arg: &str, dry_run: bool) -> Command {
-    let parsed = if arg.contains('T') && (arg.contains('-') || arg.contains(':')) {
+    let parsed = if arg.contains(['T', 't']) && (arg.contains('-') || arg.contains(':')) {
         parse_date_time_wait(arg)
     } else if arg.contains(':') {
         parse_clock_wait(arg)
