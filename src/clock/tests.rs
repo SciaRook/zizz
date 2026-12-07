@@ -8,66 +8,68 @@ fn time(text: &str) -> civil::Time {
     text.parse().unwrap()
 }
 
-#[test]
-fn wait_from_10_until_14_30_7_dec_2026() {
-    let now = brussels("2026-12-07T10:00");
-    assert_eq!(
-        until_clock_time(&now, time("14:30")).unwrap(),
-        Duration::from_secs(4 * 3600 + 30 * 60)
-    )
+fn dt(text: &str) -> civil::DateTime {
+    text.parse().unwrap()
 }
 
 #[test]
-fn wait_from_15_until_14_30_7_dec_2026() {
-    let now = brussels("2026-12-07T15:00");
-    assert_eq!(
-        until_clock_time(&now, time("14:30")).unwrap(),
-        Duration::from_secs(23 * 3600 + 30 * 60)
-    )
-}
+fn until_clock_time_cases() {
+    let cases = [
+        // Basic and day rollover
+        (brussels("2026-12-07T10:00"), "14:30", 4 * 3600 + 30 * 60),
+        (brussels("2026-12-07T15:00"), "14:30", 23 * 3600 + 30 * 60),
+        (brussels("2026-12-07T14:30"), "14:30", 24 * 3600),
+        // DST forward and backward adjustments
+        (brussels("2026-03-28T15:00"), "14:30", 22 * 3600 + 30 * 60),
+        (brussels("2026-10-24T15:00"), "14:30", 24 * 3600 + 30 * 60),
+        // DST fold edge cases
+        (brussels("2026-10-25T01:50+02:00"), "02:30", 40 * 60), // before both passes
+        (brussels("2026-10-25T02:45+02:00"), "02:30", 45 * 60), // first pass after target
+        (brussels("2026-10-25T02:15+01:00"), "02:30", 15 * 60), // second pass before target
+        (
+            brussels("2026-10-25T02:45+01:00"),
+            "02:30",
+            23 * 3600 + 45 * 60,
+        ), // after both passes
+        (brussels("2026-10-25T02:30+02:00"), "02:30", 3600),    // precisely first pass
+        // DST gap edge case
+        (brussels("2026-03-29T01:50+01:00"), "02:30", 40 * 60), // wakes at 03:30
+        // Because Lord Howe Island wants to be sooooo special zizz has to test this edge case too
+        (
+            "2027-04-04T01:50+11:00[Australia/Lord_Howe]"
+                .parse()
+                .unwrap(),
+            "01:45",
+            25 * 60,
+        ),
+    ];
 
-#[test]
-fn wait_from_14_30_until_14_30_7_dec_2026() {
-    let now = brussels("2026-12-07T14:30");
-    assert_eq!(
-        until_clock_time(&now, time("14:30")).unwrap(),
-        Duration::from_secs(24 * 3600)
-    )
-}
-
-#[test]
-fn wait_from_15_until_14_30_dst_forward_adjustment() {
-    let now = brussels("2026-03-28T15:00");
-    assert_eq!(
-        until_clock_time(&now, time("14:30")).unwrap(),
-        Duration::from_secs(22 * 3600 + 30 * 60)
-    )
-}
-
-#[test]
-fn wait_from_15_until_14_30_dst_backward_adjustment() {
-    let now = brussels("2026-10-24T15:00");
-    assert_eq!(
-        until_clock_time(&now, time("14:30")).unwrap(),
-        Duration::from_secs(24 * 3600 + 30 * 60)
-    )
+    for (now, target, expected_secs) in cases {
+        assert_eq!(
+            until_clock_time(&now, time(target)).unwrap(),
+            Duration::from_secs(expected_secs),
+            "failed for now={now}, target={target}"
+        );
+    }
 }
 
 #[test]
 fn clock_times_that_parse() {
-    for input in [
-        ["14:30", "14:30"],
-        ["9:05", "09:05"],
-        ["00:00", "00:00"],
-        ["23:59", "23:59"],
-        ["14:30:00", "14:30:00"],
-        ["14:13:15", "14:13:15"],
-        ["9:05:59", "09:05:59"],
-        ["23:59:59", "23:59:59"],
-    ] {
+    let cases = [
+        ("14:30", "14:30"),
+        ("9:05", "09:05"),
+        ("00:00", "00:00"),
+        ("23:59", "23:59"),
+        ("14:30:00", "14:30:00"),
+        ("14:13:15", "14:13:15"),
+        ("9:05:59", "09:05:59"),
+        ("23:59:59", "23:59:59"),
+    ];
+
+    for (input, expected) in cases {
         assert_eq!(
-            parse_clock_time(input[0]),
-            Some(time(input[1])),
+            parse_clock_time(input),
+            Some(time(expected)),
             "input: {input:?}"
         );
     }
@@ -105,74 +107,8 @@ fn clock_times_that_do_not_parse() {
 }
 
 #[test]
-fn fold_from_before_both_passes() {
-    let now = brussels("2026-10-25T01:50+02:00");
-    assert_eq!(
-        until_clock_time(&now, time("02:30")).unwrap(),
-        Duration::from_secs(40 * 60)
-    );
-}
-
-#[test]
-fn fold_from_first_pass_after_target_time() {
-    let now = brussels("2026-10-25T02:45+02:00");
-    assert_eq!(
-        until_clock_time(&now, time("02:30")).unwrap(),
-        Duration::from_secs(45 * 60)
-    );
-}
-
-#[test]
-fn fold_from_second_pass_before_target_time() {
-    let now = brussels("2026-10-25T02:15+01:00");
-    assert_eq!(
-        until_clock_time(&now, time("02:30")).unwrap(),
-        Duration::from_secs(15 * 60)
-    );
-}
-
-#[test]
-fn fold_from_after_both_passes() {
-    let now = brussels("2026-10-25T02:45+01:00");
-    assert_eq!(
-        until_clock_time(&now, time("02:30")).unwrap(),
-        Duration::from_secs(23 * 3600 + 45 * 60)
-    );
-}
-
-#[test]
-fn fold_from_precisely_first_pass() {
-    let now = brussels("2026-10-25T02:30+02:00");
-    assert_eq!(
-        until_clock_time(&now, time("02:30")).unwrap(),
-        Duration::from_secs(3600)
-    );
-}
-
-#[test]
-fn gap_before_jump_wakes_at_03_30() {
-    let now = brussels("2026-03-29T01:50+01:00");
-    assert_eq!(
-        until_clock_time(&now, time("02:30")).unwrap(),
-        Duration::from_secs(40 * 60)
-    );
-}
-
-// Because Lord Howe Island wants to be sooooo special zizz has to test this edge case too
-#[test]
-fn fold_30_min_lord_howe_timezone() {
-    let now = "2027-04-04T01:50+11:00[Australia/Lord_Howe]"
-        .parse()
-        .unwrap();
-    assert_eq!(
-        until_clock_time(&now, time("01:45")).unwrap(),
-        Duration::from_secs(25 * 60)
-    );
-}
-
-#[test]
 fn date_times_that_parse() {
-    for input in [
+    let cases = [
         ("2026-12-24T08:00", civil::date(2026, 12, 24).at(8, 0, 0, 0)),
         ("2026-12-24T8:00", civil::date(2026, 12, 24).at(8, 0, 0, 0)),
         (
@@ -184,8 +120,10 @@ fn date_times_that_parse() {
             civil::date(2026, 12, 24).at(8, 30, 15, 0),
         ),
         ("2028-02-29T08:00", civil::date(2028, 2, 29).at(8, 0, 0, 0)),
-    ] {
-        assert_eq!(parse_date_time(input.0), Some(input.1), "input: {input:?}");
+    ];
+
+    for (input, expected) in cases {
+        assert_eq!(parse_date_time(input), Some(expected), "input: {input:?}");
     }
 }
 
@@ -229,28 +167,22 @@ fn date_times_that_do_not_parse() {
 }
 
 #[test]
-fn until_future_date_time() {
+fn until_date_time_cases() {
     let now = brussels("2026-12-07T10:00");
-    assert_eq!(
-        until_date_time(&now, civil::date(2026, 12, 24).at(8, 0, 0, 0)).unwrap(),
-        Some(Duration::from_secs((16 * 24 + 22) * 3600))
-    );
-}
+    let cases = [
+        (
+            "2026-12-24T08:00",
+            Some(Duration::from_secs((16 * 24 + 22) * 3600)),
+        ), // future
+        ("2026-12-07T09:00", None), // past
+        ("2026-12-07T10:00", None), // now
+    ];
 
-#[test]
-fn until_past_date_time() {
-    let now = brussels("2026-12-07T10:00");
-    assert_eq!(
-        until_date_time(&now, civil::date(2026, 12, 7).at(9, 0, 0, 0)).unwrap(),
-        None
-    );
-}
-
-#[test]
-fn until_now_date_time() {
-    let now = brussels("2026-12-07T10:00");
-    assert_eq!(
-        until_date_time(&now, civil::date(2026, 12, 7).at(10, 0, 0, 0)).unwrap(),
-        None
-    );
+    for (target, expected) in cases {
+        assert_eq!(
+            until_date_time(&now, dt(target)).unwrap(),
+            expected,
+            "failed for target={target}"
+        );
+    }
 }
