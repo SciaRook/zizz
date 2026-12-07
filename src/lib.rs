@@ -1104,4 +1104,20 @@ mod tests {
     fn countdown_text_min_shows_1_s() {
         assert_eq!(countdown_text(Duration::from_nanos(1)), "1s left");
     }
+
+    #[test]
+    fn ticks_count_down_while_sleeping() {
+        let mut recorder = Recorder::default();
+        let deadline = Instant::now() + Duration::from_millis(200);
+
+        sleep_until(deadline, Duration::from_millis(50), &mut recorder);
+
+        assert!(
+            recorder.ticks.len() >= 2,
+            "expected multiple ticks, got {:?}",
+            recorder.ticks
+        );
+        assert!(recorder.ticks.windows(2).all(|pair| pair[0] > pair[1]));
+        assert!(recorder.finished);
+    }
 }
