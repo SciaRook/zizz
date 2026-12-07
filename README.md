@@ -11,8 +11,6 @@ Early development.
 
 ## Planned
 
-- [ ] Flexible durations: `30s`, `5m`, `1h30m`, `1.5h`, or wait until a clock time
-- [ ] Accurate waits anchored on a monotonic deadline, with no accumulated drift
 - [ ] Configurable animations and themes
 - [ ] Silent and pipe-safe when stdout is not a terminal
 - [ ] Linux, macOS, Windows cmd, PowerShell and Windows Terminal support, with an ASCII fallback included
