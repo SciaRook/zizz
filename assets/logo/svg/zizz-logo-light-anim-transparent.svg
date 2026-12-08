@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 108" width="300" height="108" role="img" aria-label="zizz">
+  <title>zizz</title>
+  <g fill="none" stroke="#1e2338" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24,24 L66,54 L24,84"/>
+    <path d="M24,84 H86"/>
+    <path d="M107,10 V95" stroke="#7c5cff">
+      <animate attributeName="opacity" values="1;1;0;0" dur="1.1s" repeatCount="indefinite"/>
+    </path>
+    <path d="M136,24 L178,54 L136,84"/>
+    <path d="M136,84 H198"/>
+    <path d="M214,24 L256,54 L214,84"/>
+    <path d="M214,84 H276"/>
+  </g>
+</svg>

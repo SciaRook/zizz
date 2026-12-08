@@ -1,4 +1,10 @@
-# zizz
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/svg/zizz-logo-dark-transparent.svg">
+    <img alt="zizz" src="assets/logo/svg/zizz-logo-light-transparent.svg" width="260">
+  </picture>
+</p>
+
 [![CI](https://github.com/SciaRook/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml)
 
 A sleep command you can watch.
@@ -12,7 +18,7 @@ Early development.
 ## Planned
 
 - [ ] Configurable animations and themes
-- [ ] Silent and pipe-safe when stderr is not a terminal
+- [x] Silent and pipe-safe when stderr is not a terminal
 - [ ] Linux, macOS, Windows cmd, PowerShell and Windows Terminal support, with an ASCII fallback included
 - [ ] Configuration via a config file, env vars, and flags
 - [ ] Terminal restored on Ctrl+C, SIGTERM or panic

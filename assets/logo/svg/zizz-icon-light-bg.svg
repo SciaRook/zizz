@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="zizz">
+  <title>zizz</title>
+  <rect width="128" height="128" rx="28" fill="#f5f6fa"/>
+  <g fill="none" stroke="#1e2338" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M36,36 L72,64 L36,92"/>
+    <path d="M36,92 H92"/>
+  </g>
+</svg>
