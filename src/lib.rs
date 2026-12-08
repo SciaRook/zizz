@@ -3,7 +3,7 @@
 //! `zizz` supports three ways of specifying how long to wait:
 //!
 //! - **Durations** via [`parse_duration`]: bare seconds (`"90"`), unit-suffixed values
-//!   (`"5m"`, `"2hours"`), decimals (`"1.5h"`), and compound expressions (`1h 30m 15s"`).
+//!   (`"5m"`, `"2hours"`), decimals (`"1.5h"`), and compound expressions (`"1h 30m 15s"`).
 //! - **Clock times** via [`parse_clock_time`] and [`until_clock_time`]: 24-hour wall-clock
 //!   times (`"14:30"`, `"09:05:30"`) resolved against the next matching local occurrence,
 //!   handling daylight saving time transitions.
