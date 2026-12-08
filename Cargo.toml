@@ -1,5 +1,6 @@
 [package]
 name = "zizz"
+description = "A sleep command you can watch"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -8,6 +9,7 @@ readme = "README.md"
 keywords = ["sleep", "cli", "countdown", "timer", "duration"]
 categories = ["command-line-utilities"]
 rust-version = "1.85"
+exclude = ["assets/", ".github/", ".githooks/"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
