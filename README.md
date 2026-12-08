@@ -7,7 +7,7 @@
 
 <div align="center">
 
-[![CI](https://github.com/SciaRook/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/SciaRook/zizz)](LICENSE) [![Platforms](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml) [![Status](https://img.shields.io/badge/status-early%20development-orange)](#status)
+[![CI](https://github.com/SciaRook/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/SciaRook/zizz)](LICENSE) [![Platforms](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml) [![Status](https://img.shields.io/badge/status-early%20development-orange)](#status) [![crates.io](https://img.shields.io/crates/v/zizz)](https://crates.io/crates/zizz) [![docs.rs](https://img.shields.io/docsrs/zizz)](https://docs.rs/zizz) [![Downloads](https://img.shields.io/crates/d/zizz)](https://crates.io/crates/zizz)
 
 </div>
 
