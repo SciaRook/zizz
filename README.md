@@ -5,7 +5,11 @@
   </picture>
 </p>
 
-[![CI](https://github.com/SciaRook/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml)
+<div align="center">
+
+[![CI](https://github.com/SciaRook/zizz/actions/workflows/ci.yml/badge.svg)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/SciaRook/zizz)](LICENSE) [![Platforms](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey)](https://github.com/SciaRook/zizz/actions/workflows/ci.yml) [![Status](https://img.shields.io/badge/status-early%20development-orange)](#status)
+
+</div>
 
 A sleep command you can watch.
 
