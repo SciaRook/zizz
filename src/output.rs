@@ -16,7 +16,7 @@ pub trait Output {
 ///
 /// Updates are overwritten on a single terminal line and the line is
 /// cleared when [`Output::finish`] is called.
-pub struct Countdown<W: Write> {
+pub struct Countdown<W> {
     shown: String,
     out: W,
 }
