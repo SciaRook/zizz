@@ -1,5 +1,6 @@
 //! Sleep loop execution and terminal countdown progress rendering.
 
+use std::io::Write;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -11,22 +12,34 @@ pub trait Output {
     fn finish(&mut self);
 }
 
-/// Renders a live remaining-seconds countdown in place on `stderr`.
+/// Renders a live remaining-seconds countdown in place to a [`Write`] destination on `out`.
 ///
 /// Updates are overwritten on a single terminal line and the line is
 /// cleared when [`Output::finish`] is called.
-#[derive(Default)]
-pub struct Countdown {
+pub struct Countdown<W: Write> {
     shown: String,
+    out: W,
 }
 
-impl Output for Countdown {
+impl<W: Write> Countdown<W> {
+    /// Creates a new `Countdown` that writes progress updates to `out`.
+    pub fn new(out: W) -> Self {
+        Self {
+            shown: String::new(),
+            out,
+        }
+    }
+}
+
+impl<W: Write> Output for Countdown<W> {
     fn tick(&mut self, remaining: Duration) {
         let output_text = countdown_text(remaining);
 
         if self.shown != output_text {
             let padding = " ".repeat(self.shown.len().saturating_sub(output_text.len()));
-            eprint!("\r{output_text}{padding}");
+            // Best effort status display. Don't abort sleeping if the terminal/pipe closes.
+            let _ = write!(self.out, "\r{output_text}{padding}");
+            let _ = self.out.flush();
             self.shown = output_text;
         }
     }
@@ -34,7 +47,10 @@ impl Output for Countdown {
     fn finish(&mut self) {
         if !self.shown.is_empty() {
             let spaces = " ".repeat(self.shown.len());
-            eprint!("\r{spaces}\r");
+            // Best effort cleanup. Ignore IO errors if stderr/pipe is already closed.
+            let _ = write!(self.out, "\r{spaces}\r");
+            let _ = self.out.flush();
+            self.shown.clear();
         }
     }
 }

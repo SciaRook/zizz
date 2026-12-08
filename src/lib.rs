@@ -20,7 +20,7 @@
 //!
 //! let nanos = parse_duration("1m 30s")?;
 //! let deadline = Instant::now() + Duration::from_nanos(nanos);
-//! let mut output = Countdown::default();
+//! let mut output = Countdown::new(std::io::stderr());
 //!
 //! sleep_until(deadline, Duration::from_millis(50), &mut output);
 //! # Ok::<(), zizz::DurationError>(())

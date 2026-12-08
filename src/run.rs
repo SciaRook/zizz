@@ -14,7 +14,7 @@ const TICK: Duration = Duration::from_millis(50);
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
     let mut output: Box<dyn Output> = if io::stderr().is_terminal() {
-        Box::new(Countdown::default())
+        Box::new(Countdown::new(io::stderr()))
     } else {
         Box::new(Silent)
     };

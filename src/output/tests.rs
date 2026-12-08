@@ -23,6 +23,10 @@ fn run_sleep(wait: Duration) -> (Recorder, Duration) {
     (recorder, start.elapsed())
 }
 
+fn drawn(countdown: &Countdown<Vec<u8>>) -> &str {
+    std::str::from_utf8(&countdown.out).unwrap()
+}
+
 #[test]
 fn sleep_until_passed_deadline_finishes_without_ticks() {
     let (recorder, _) = run_sleep(Duration::ZERO);
@@ -79,4 +83,33 @@ fn countdown_text_cases() {
     for (duration, expected) in cases {
         assert_eq!(countdown_text(duration), expected, "input: {duration:?}");
     }
+}
+
+#[test]
+fn countdown_draws_pads_and_erases() {
+    let mut countdown = Countdown::new(Vec::new());
+
+    countdown.tick(Duration::from_secs(10));
+    assert_eq!(drawn(&countdown), "\r10s left");
+
+    countdown.tick(Duration::from_millis(9500));
+    assert_eq!(drawn(&countdown), "\r10s left");
+
+    countdown.tick(Duration::from_secs(9));
+    assert_eq!(drawn(&countdown), "\r10s left\r9s left ");
+
+    countdown.finish();
+    assert_eq!(drawn(&countdown), "\r10s left\r9s left \r       \r");
+
+    // Check that calling finish a second time does nothing
+    countdown.finish();
+    assert_eq!(drawn(&countdown), "\r10s left\r9s left \r       \r");
+}
+
+#[test]
+fn countdown_without_ticks_draws_nothing() {
+    let mut countdown = Countdown::new(Vec::new());
+
+    countdown.finish();
+    assert_eq!(drawn(&countdown), "");
 }
