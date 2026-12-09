@@ -6,7 +6,7 @@ fn a_file_is_not_a_console() {
     use std::fs::File;
     use std::os::windows::io::AsRawHandle;
 
-    let file = File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).unwrap();
+    let file = File::open("Cargo.toml").unwrap();
     assert!(!enable_vt(file.as_raw_handle()));
 }
 
