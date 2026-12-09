@@ -16,11 +16,11 @@
 //!
 //! ```no_run
 //! use std::time::{Duration, Instant};
-//! use zizz::{Countdown, parse_duration, sleep_until};
+//! use zizz::{Countdown, Erase, parse_duration, sleep_until};
 //!
 //! let nanos = parse_duration("1m 30s")?;
 //! let deadline = Instant::now() + Duration::from_nanos(nanos);
-//! let mut output = Countdown::new(std::io::stderr());
+//! let mut output = Countdown::new(std::io::stderr(), Erase::Ansi);
 //!
 //! sleep_until(deadline, Duration::from_millis(50), &mut output);
 //! # Ok::<(), zizz::DurationError>(())
@@ -33,5 +33,5 @@ mod terminal;
 
 pub use clock::{parse_clock_time, parse_date_time, until_clock_time, until_date_time};
 pub use duration::{DAY, DurationError, HOUR, MINUTE, SECOND, parse_duration};
-pub use output::{Countdown, Output, Silent, sleep_until};
+pub use output::{Countdown, Erase, Output, Silent, sleep_until};
 pub use terminal::enable_virtual_terminal;

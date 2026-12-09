@@ -87,7 +87,7 @@ fn countdown_text_cases() {
 
 #[test]
 fn countdown_draws_pads_and_erases() {
-    let mut countdown = Countdown::new(Vec::new());
+    let mut countdown = Countdown::new(Vec::new(), Erase::Spaces);
 
     countdown.tick(Duration::from_secs(10));
     assert_eq!(drawn(&countdown), "\r10s left");
@@ -107,8 +107,29 @@ fn countdown_draws_pads_and_erases() {
 }
 
 #[test]
+fn ansi_countdown_erases_with_escape() {
+    let mut countdown = Countdown::new(Vec::new(), Erase::Ansi);
+
+    countdown.tick(Duration::from_secs(10));
+    assert_eq!(drawn(&countdown), "\r10s left\x1b[K");
+
+    countdown.tick(Duration::from_millis(9500));
+    assert_eq!(drawn(&countdown), "\r10s left\x1b[K");
+
+    countdown.tick(Duration::from_secs(9));
+    assert_eq!(drawn(&countdown), "\r10s left\x1b[K\r9s left\x1b[K");
+
+    countdown.finish();
+    assert_eq!(drawn(&countdown), "\r10s left\x1b[K\r9s left\x1b[K\r\x1b[K");
+
+    // Check that calling finish a second time does nothing
+    countdown.finish();
+    assert_eq!(drawn(&countdown), "\r10s left\x1b[K\r9s left\x1b[K\r\x1b[K");
+}
+
+#[test]
 fn countdown_without_ticks_draws_nothing() {
-    let mut countdown = Countdown::new(Vec::new());
+    let mut countdown = Countdown::new(Vec::new(), Erase::Spaces);
 
     countdown.finish();
     assert_eq!(drawn(&countdown), "");

@@ -4,6 +4,18 @@ use std::io::Write;
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// ANSI escape sequence (EL0) that clears from the cursor to the end of the current line.
+const ERASE_TO_END: &str = "\x1b[K";
+
+/// Strategy used by [`Countdown`] to clear leftover characters when a line shrinks or finishes.
+#[derive(Debug)]
+pub enum Erase {
+    /// Uses ANSI escape sequences (`\x1b[K`) to clear the end of the line.
+    Ansi,
+    /// Overwrites leftover characters with trailing spaces.
+    Spaces,
+}
+
 /// Displays progress updates while `zizz` is sleeping.
 pub trait Output {
     /// Updates the display with the time `remaining` before the deadline.
@@ -19,14 +31,16 @@ pub trait Output {
 pub struct Countdown<W> {
     shown: String,
     out: W,
+    erase: Erase,
 }
 
 impl<W: Write> Countdown<W> {
     /// Creates a new `Countdown` that writes progress updates to `out`.
-    pub fn new(out: W) -> Self {
+    pub fn new(out: W, erase: Erase) -> Self {
         Self {
             shown: String::new(),
             out,
+            erase,
         }
     }
 }
@@ -38,7 +52,10 @@ impl<W: Write> Output for Countdown<W> {
         if self.shown != output_text {
             let padding = " ".repeat(self.shown.len().saturating_sub(output_text.len()));
             // Best effort status display. Don't abort sleeping if the terminal/pipe closes.
-            let _ = write!(self.out, "\r{output_text}{padding}");
+            let _ = match self.erase {
+                Erase::Ansi => write!(self.out, "\r{output_text}{ERASE_TO_END}"),
+                Erase::Spaces => write!(self.out, "\r{output_text}{padding}"),
+            };
             let _ = self.out.flush();
             self.shown = output_text;
         }
@@ -48,7 +65,10 @@ impl<W: Write> Output for Countdown<W> {
         if !self.shown.is_empty() {
             let spaces = " ".repeat(self.shown.len());
             // Best effort cleanup. Ignore IO errors if stderr/pipe is already closed.
-            let _ = write!(self.out, "\r{spaces}\r");
+            let _ = match self.erase {
+                Erase::Ansi => write!(self.out, "\r{ERASE_TO_END}"),
+                Erase::Spaces => write!(self.out, "\r{spaces}\r"),
+            };
             let _ = self.out.flush();
             self.shown.clear();
         }
