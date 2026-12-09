@@ -4,7 +4,10 @@ use jiff::ZonedDateTime;
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
-use zizz::{Countdown, Output, Silent, sleep_until, until_clock_time, until_date_time};
+use zizz::{
+    Countdown, Output, Silent, enable_virtual_terminal, sleep_until, until_clock_time,
+    until_date_time,
+};
 
 use crate::cli::{Command, Wait};
 
@@ -14,6 +17,7 @@ const TICK: Duration = Duration::from_millis(50);
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
     let mut output: Box<dyn Output> = if io::stderr().is_terminal() {
+        enable_virtual_terminal();
         Box::new(Countdown::new(io::stderr()))
     } else {
         Box::new(Silent)
