@@ -1,8 +1,5 @@
 //! Enabling ANSI virtual terminal escape sequence processing across platforms.
 
-use std::io;
-use std::os::windows::io::AsRawHandle;
-
 /// Enables ANSI virtual terminal escape sequence processing on `stderr`.
 ///
 /// Returns `true` if escape sequences can be used (or on non-Windows platforms
@@ -10,6 +7,9 @@ use std::os::windows::io::AsRawHandle;
 /// or the console mode could not be updated.
 #[cfg(windows)]
 pub fn enable_virtual_terminal() -> bool {
+    use std::io;
+    use std::os::windows::io::AsRawHandle;
+
     enable_vt(io::stderr().as_raw_handle())
 }
 
