@@ -191,6 +191,7 @@ fn bar_cases() {
         (s(10), s(10), 4, "████"),
         (ms(312), s(10), 4, "    "),
         (ms(313), s(10), 4, "▏   "),
+        (ms(3_750), s(10), 4, "█▌  "),
         (s(11), s(10), 4, "████"),
         (s(0), s(0), 4, "████"),
     ];
@@ -202,4 +203,25 @@ fn bar_cases() {
             "{elapsed:?} of {total:?}"
         )
     }
+}
+
+#[test]
+fn ansi_countdown_with_bar_draws_bar_then_text() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi).with_bar(4);
+
+    countdown.start(Duration::from_secs(4));
+    countdown.tick(Duration::from_secs(3));
+
+    assert_eq!(drawn(&countdown), "\r█    3s left\x1b[K");
+}
+
+#[test]
+fn spaces_countdown_with_bar_draws_bar_then_text() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Spaces).with_bar(4);
+
+    countdown.start(Duration::from_secs(4));
+    countdown.tick(Duration::from_secs(3));
+    countdown.finish();
+
+    assert_eq!(drawn(&countdown), "\r█    3s left\r            \r");
 }
