@@ -12,27 +12,37 @@ fn parse_valid_commands() {
     use ColorChoice::*;
     use Command::*;
     use DurationError::*;
+    use Style::*;
     use Wait::*;
 
     let cases = [
         // Durations
-        (&["zizz", "90"][..], Sleep(For(90 * SECOND), Auto)),
-        (&["zizz", " 90 "], Sleep(For(90 * SECOND), Auto)),
-        (&["zizz", "5m"], Sleep(For(5 * MINUTE), Auto)),
+        (
+            &["zizz", "90"][..],
+            Sleep(For(90 * SECOND), Auto, Countdown),
+        ),
+        (&["zizz", " 90 "], Sleep(For(90 * SECOND), Auto, Countdown)),
+        (&["zizz", "5m"], Sleep(For(5 * MINUTE), Auto, Countdown)),
         (
             &["zizz", "18446744073"],
-            Sleep(For(18446744073 * SECOND), Auto),
+            Sleep(For(18446744073 * SECOND), Auto, Countdown),
         ),
-        (&["zizz", "1h30m"], Sleep(For(HOUR + 30 * MINUTE), Auto)),
-        (&["zizz", "1.5h"], Sleep(For(HOUR + 30 * MINUTE), Auto)),
+        (
+            &["zizz", "1h30m"],
+            Sleep(For(HOUR + 30 * MINUTE), Auto, Countdown),
+        ),
+        (
+            &["zizz", "1.5h"],
+            Sleep(For(HOUR + 30 * MINUTE), Auto, Countdown),
+        ),
         // Clock times
         (
             &["zizz", "14:30"],
-            Sleep(Until(civil::time(14, 30, 0, 0)), Auto),
+            Sleep(Until(civil::time(14, 30, 0, 0)), Auto, Countdown),
         ),
         (
             &["zizz", " 14:30 "],
-            Sleep(Until(civil::time(14, 30, 0, 0)), Auto),
+            Sleep(Until(civil::time(14, 30, 0, 0)), Auto, Countdown),
         ),
         // Datetimes
         (
@@ -40,24 +50,25 @@ fn parse_valid_commands() {
             Sleep(
                 UntilDateTime(civil::date(2026, 12, 24).at(8, 0, 0, 0)),
                 Auto,
+                Countdown,
             ),
         ),
         // Color options
         (
             &["zizz", "--color", "auto", "5m"],
-            Sleep(For(5 * MINUTE), Auto),
+            Sleep(For(5 * MINUTE), Auto, Countdown),
         ),
         (
             &["zizz", "--color=always", "5m"],
-            Sleep(For(5 * MINUTE), Always),
+            Sleep(For(5 * MINUTE), Always, Countdown),
         ),
         (
             &["zizz", "5m", "--color", "never"],
-            Sleep(For(5 * MINUTE), Never),
+            Sleep(For(5 * MINUTE), Never, Countdown),
         ),
         (
             &["zizz", "--color=ALWAYS", "5m"],
-            Sleep(For(5 * MINUTE), Always),
+            Sleep(For(5 * MINUTE), Always, Countdown),
         ),
         // Dry runs
         (&["zizz", "--dry-run", "5m"], DryRun(For(5 * MINUTE))),
@@ -112,6 +123,10 @@ fn parse_valid_commands() {
             InvalidDateTime("2026-12-24t08:00".into()),
         ),
         (&["zizz", "14:30T"], InvalidDateTime("14:30T".into())),
+        (
+            &["zizz", "--style", "bar", "5m"],
+            Sleep(For(5 * MINUTE), Auto, Bar),
+        ),
     ];
 
     for (args, expected) in cases {
@@ -139,6 +154,7 @@ fn parse_clap_errors() {
         (&["zizz", "1", "2"], UnknownArgument),
         (&["zizz", "--dry-run", "5m", "6m"], UnknownArgument),
         (&["zizz", "-d", "5m"], UnknownArgument),
+        (&["zizz", "--style=wobble", "5m"], InvalidValue),
     ];
 
     for (args, expected_kind) in cases {

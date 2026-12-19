@@ -29,10 +29,20 @@ pub enum Wait {
 #[derive(Debug, PartialEq)]
 pub enum Command {
     DryRun(Wait),
-    Sleep(Wait, ColorChoice),
+    Sleep(Wait, ColorChoice, Style),
     InvalidDuration(String, DurationError),
     InvalidClockTime(String),
     InvalidDateTime(String),
+}
+
+/// What zizz draws while it sleeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum Style {
+    /// The seconds left, such as `42s left`.
+    #[default]
+    Countdown,
+    /// A progress bar, then the seconds left.
+    Bar,
 }
 
 /// Sleep for a duration, until a clock time, or until a date-time
@@ -51,17 +61,21 @@ struct Cli {
     #[arg(long, value_enum, default_value_t = ColorChoice::Auto, ignore_case = true)]
     color: ColorChoice,
 
+    /// What to draw while sleeping.
+    #[arg(long, value_enum, default_value_t = Style::Countdown, ignore_case = true)]
+    style: Style,
+
     /// A duration, a clock time, or a date-time.
     wait: String,
 }
 
 /// Decides what zizz should do with its arguments.
 pub fn parse(args: &[String]) -> Result<Command, clap::Error> {
-    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run, cli.color))
+    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run, cli.color, cli.style))
 }
 
 /// The command for what to wait for.
-fn wait_command(arg: &str, dry_run: bool, color: ColorChoice) -> Command {
+fn wait_command(arg: &str, dry_run: bool, color: ColorChoice, style: Style) -> Command {
     let parsed = if arg.contains(['T', 't']) && (arg.contains('-') || arg.contains(':')) {
         parse_date_time_wait(arg)
     } else if arg.contains(':') {
@@ -72,7 +86,7 @@ fn wait_command(arg: &str, dry_run: bool, color: ColorChoice) -> Command {
 
     match parsed {
         Ok(wait) if dry_run => Command::DryRun(wait),
-        Ok(wait) => Command::Sleep(wait, color),
+        Ok(wait) => Command::Sleep(wait, color, style),
         Err(err) => err,
     }
 }

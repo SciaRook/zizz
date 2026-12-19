@@ -9,10 +9,13 @@ use zizz::{
     until_clock_time, until_date_time,
 };
 
-use crate::cli::{ColorChoice, Command, Wait};
+use crate::cli::{ColorChoice, Command, Style, Wait};
 
 /// Target interval between countdown frame updates while sleeping.
 const FRAME: Duration = Duration::from_millis(50);
+
+/// Cells in the progress bar, until it fits the terminal.
+const BAR_WIDTH: usize = 20;
 
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
@@ -21,7 +24,7 @@ pub fn execute(cmd: Command) -> ExitCode {
             println!("{}", describe(&wait));
             ExitCode::SUCCESS
         }
-        Command::Sleep(wait, color) => {
+        Command::Sleep(wait, color, style) => {
             let terminal = io::stderr().is_terminal();
             let vt = if terminal {
                 enable_virtual_terminal()
@@ -29,10 +32,12 @@ pub fn execute(cmd: Command) -> ExitCode {
                 None
             };
             let mut output: Box<dyn Output> = if terminal {
-                Box::new(Countdown::new(
-                    io::stderr(),
-                    select_mode(color, vt.is_some(), no_color()),
-                ))
+                let countdown =
+                    Countdown::new(io::stderr(), select_mode(color, vt.is_some(), no_color()));
+                match style {
+                    Style::Countdown => Box::new(countdown),
+                    Style::Bar => Box::new(countdown.with_bar(BAR_WIDTH)),
+                }
             } else {
                 Box::new(Silent)
             };

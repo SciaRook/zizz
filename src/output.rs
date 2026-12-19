@@ -26,6 +26,8 @@ pub enum Mode {
 
 /// Displays progress updates while `zizz` is sleeping.
 pub trait Output {
+    /// Called once, before the first tick, with the whole wait.
+    fn start(&mut self, _total: Duration) {}
     /// Updates the display with the time `remaining` before the deadline.
     fn tick(&mut self, remaining: Duration);
     /// Cleans up or finalizes the display once sleeping ends.
@@ -40,6 +42,10 @@ pub struct Countdown<W> {
     shown: String,
     out: W,
     mode: Mode,
+    /// Cells in the progress bar, or `None` for the countdown text alone.
+    bar_width: Option<usize>,
+    /// The whole wait, from [`Output::start`].
+    total: Duration,
 }
 
 impl<W: Write> Countdown<W> {
@@ -49,24 +55,43 @@ impl<W: Write> Countdown<W> {
             shown: String::new(),
             out,
             mode,
+            bar_width: None,
+            total: Duration::ZERO,
         }
+    }
+
+    /// Draws a progress bar `width` cells wide in front of the countdown text.
+    pub fn with_bar(mut self, width: usize) -> Self {
+        self.bar_width = Some(width);
+        self
     }
 }
 
 impl<W: Write> Output for Countdown<W> {
+    fn start(&mut self, total: Duration) {
+        self.total = total;
+    }
+
     fn tick(&mut self, remaining: Duration) {
-        let output_text = countdown_text(remaining);
+        let text = countdown_text(remaining);
+        let prefix = match self.bar_width {
+            Some(width) => bar(self.total.saturating_sub(remaining), self.total, width) + " ",
+            None => String::new(),
+        };
+        let output_text = format!("{prefix}{text}");
 
         if self.shown != output_text {
             // Best effort status display. Don't abort sleeping if the terminal/pipe closes.
             let _ = match self.mode {
                 Mode::Styled => {
-                    let styled_output = emphasise(&output_text);
+                    let styled_output = format!("{prefix}{}", emphasise(&text));
                     write!(self.out, "\r{styled_output}{ERASE_TO_END}")
                 }
                 Mode::Ansi => write!(self.out, "\r{output_text}{ERASE_TO_END}"),
                 Mode::Spaces => {
-                    let padding = " ".repeat(self.shown.len().saturating_sub(output_text.len()));
+                    // Chars, not bytes. Block chars are 3 bytes
+                    let old = self.shown.chars().count();
+                    let padding = " ".repeat(old.saturating_sub(output_text.chars().count()));
                     write!(self.out, "\r{output_text}{padding}")
                 }
             };
@@ -123,6 +148,8 @@ impl Output for Silent {
 /// sleep_until(Instant::now(), Duration::from_millis(50), &mut Silent);
 /// ```
 pub fn sleep_until(deadline: Instant, frame: Duration, output: &mut dyn Output) {
+    output.start(deadline.saturating_duration_since(Instant::now()));
+
     loop {
         let remaining_time = deadline.saturating_duration_since(Instant::now());
 
@@ -178,6 +205,41 @@ fn until_next_frame(remaining: Duration, frame: Duration) -> Duration {
     } else {
         u64::try_from(into_frame).map_or(remaining, Duration::from_nanos)
     }
+}
+
+/// A completely filled cell.
+const FULL: char = '\u{2588}';
+
+/// Partial blocks
+const EIGHTHS: [char; 8] = [
+    ' ', '\u{258F}', '\u{258E}', '\u{258D}', '\u{258C}', '\u{258B}', '\u{258A}', '\u{2589}',
+];
+
+/// A bar `width` cells wide, filled to how much of `total` has `elapsed`,
+/// in steps of an eigth of a cell.
+fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
+    let steps = width as u128 * 8;
+    let filled = if total.is_zero() {
+        steps
+    } else {
+        (elapsed.as_nanos() * steps / total.as_nanos()).min(steps)
+    };
+
+    // `filled` is at most `width * 8`, these fit back in a `usize`.
+    let full = (filled / 8) as usize;
+    let partial = (filled % 8) as usize;
+
+    let mut bar = String::with_capacity(width * 3);
+    for _ in 0..full {
+        bar.push(FULL);
+    }
+    if full < width {
+        bar.push(EIGHTHS[partial]);
+        for _ in full + 1..width {
+            bar.push(' ');
+        }
+    }
+    bar
 }
 
 #[cfg(test)]

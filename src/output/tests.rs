@@ -2,11 +2,15 @@ use super::*;
 
 #[derive(Default)]
 struct Recorder {
+    total: Option<Duration>,
     ticks: Vec<Duration>,
     finished: bool,
 }
 
 impl Output for Recorder {
+    fn start(&mut self, total: Duration) {
+        self.total = Some(total);
+    }
     fn tick(&mut self, remaining: Duration) {
         self.ticks.push(remaining);
     }
@@ -166,5 +170,36 @@ fn until_next_frame_cases() {
             expected,
             "remaining: {remaining:?}, frame: {frame:?}"
         );
+    }
+}
+
+#[test]
+fn start_gets_the_entire_wait() {
+    let wait = Duration::from_millis(100);
+    let (recorder, _) = run_sleep(wait);
+    assert!(recorder.total.is_some_and(|total| total <= wait));
+}
+
+#[test]
+fn bar_cases() {
+    let s = Duration::from_secs;
+    let ms = Duration::from_millis;
+
+    let cases = [
+        (s(0), s(10), 4, "    "),
+        (s(5), s(10), 4, "██  "),
+        (s(10), s(10), 4, "████"),
+        (ms(312), s(10), 4, "    "),
+        (ms(313), s(10), 4, "▏   "),
+        (s(11), s(10), 4, "████"),
+        (s(0), s(0), 4, "████"),
+    ];
+
+    for (elapsed, total, width, expected) in cases {
+        assert_eq!(
+            bar(elapsed, total, width),
+            expected,
+            "{elapsed:?} of {total:?}"
+        )
     }
 }
