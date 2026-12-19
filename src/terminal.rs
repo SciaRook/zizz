@@ -1,7 +1,6 @@
 //! Enabling ANSI virtual terminal escape sequence processing across platforms.
 
 /// RAII guard that keeps virtual terminal ANSI escape processing enabled while alive.
-#[must_use = "dropping this guard at once switches escape sequences off again"]
 pub struct VirtualTerminal {
     #[cfg(windows)]
     restore: Option<(std::os::windows::io::RawHandle, u32)>,
@@ -18,6 +17,7 @@ pub fn no_color() -> bool {
 /// the previous console mode when dropped), or `None` if `stderr` is redirected
 /// or the console mode could not be updated.
 #[cfg(windows)]
+#[must_use = "dropping the result at once switches escape sequences off again"]
 pub fn enable_virtual_terminal() -> Option<VirtualTerminal> {
     use std::io;
     use std::os::windows::io::AsRawHandle;
@@ -30,6 +30,7 @@ pub fn enable_virtual_terminal() -> Option<VirtualTerminal> {
 /// On non-Windows platforms, terminals support ANSI escape sequences natively,
 /// so this always returns `Some`.
 #[cfg(not(windows))]
+#[must_use = "dropping the result at once switches escape sequences off again"]
 pub fn enable_virtual_terminal() -> Option<VirtualTerminal> {
     Some(VirtualTerminal {})
 }
