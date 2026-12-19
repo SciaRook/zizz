@@ -9,59 +9,56 @@ use zizz::{
     until_clock_time, until_date_time,
 };
 
-use crate::cli::{Command, Wait};
+use crate::cli::{ColorChoice, Command, Wait};
 
 /// How often zizz wakes up while sleeping
 const TICK: Duration = Duration::from_millis(50);
 
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
-    let mut output: Box<dyn Output> = if io::stderr().is_terminal() {
-        let mode = if !enable_virtual_terminal() {
-            Mode::Spaces
-        } else if no_color() {
-            Mode::Ansi
-        } else {
-            Mode::Styled
-        };
-        Box::new(Countdown::new(io::stderr(), mode))
-    } else {
-        Box::new(Silent)
-    };
-
     match cmd {
         Command::DryRun(wait) => {
             println!("{}", describe(&wait));
             ExitCode::SUCCESS
         }
-        Command::Sleep(Wait::For(nanos)) => {
-            sleep_for(Duration::from_nanos(nanos), output.as_mut());
-            ExitCode::SUCCESS
-        }
-        Command::Sleep(Wait::Until(time)) => match until_clock_time(&ZonedDateTime::now(), time) {
-            Ok(wait) => {
-                sleep_for(wait, output.as_mut());
-                ExitCode::SUCCESS
-            }
-            Err(error) => {
-                eprintln!("zizz: {error}");
-                ExitCode::FAILURE
-            }
-        },
-        Command::Sleep(Wait::UntilDateTime(date_time)) => {
-            match until_date_time(&ZonedDateTime::now(), date_time) {
-                Ok(Some(wait)) => {
-                    sleep_for(wait, output.as_mut());
+        Command::Sleep(wait, color) => {
+            let mut output: Box<dyn Output> = if io::stderr().is_terminal() {
+                Box::new(Countdown::new(io::stderr(), select_mode(color)))
+            } else {
+                Box::new(Silent)
+            };
+
+            match wait {
+                Wait::For(nanos) => {
+                    sleep_for(Duration::from_nanos(nanos), output.as_mut());
                     ExitCode::SUCCESS
                 }
-                Ok(None) => {
-                    eprintln!("zizz: {date_time} has already passed");
-                    ExitCode::FAILURE
-                }
-                Err(_) => {
-                    // Past dates return `Ok(None)`, `Err` only happens when `target` overflows jiff's max timestamp at the end of year 9999
-                    eprintln!("zizz: {date_time} is too far in the future");
-                    ExitCode::FAILURE
+                Wait::Until(time) => match until_clock_time(&ZonedDateTime::now(), time) {
+                    Ok(wait) => {
+                        sleep_for(wait, output.as_mut());
+                        ExitCode::SUCCESS
+                    }
+                    Err(error) => {
+                        eprintln!("zizz: {error}");
+                        ExitCode::FAILURE
+                    }
+                },
+                Wait::UntilDateTime(date_time) => {
+                    match until_date_time(&ZonedDateTime::now(), date_time) {
+                        Ok(Some(wait)) => {
+                            sleep_for(wait, output.as_mut());
+                            ExitCode::SUCCESS
+                        }
+                        Ok(None) => {
+                            eprintln!("zizz: {date_time} has already passed");
+                            ExitCode::FAILURE
+                        }
+                        Err(_) => {
+                            // Past dates return `Ok(None)`, `Err` only happens when `target` overflows jiff's max timestamp at the end of year 9999
+                            eprintln!("zizz: {date_time} is too far in the future");
+                            ExitCode::FAILURE
+                        }
+                    }
                 }
             }
         }
@@ -97,6 +94,24 @@ fn describe(wait: &Wait) -> String {
         }
         Wait::UntilDateTime(datetime) => {
             format!("would sleep until {datetime}")
+        }
+    }
+}
+
+fn select_mode(color: ColorChoice) -> Mode {
+    if !enable_virtual_terminal() {
+        return Mode::Spaces;
+    }
+
+    match color {
+        ColorChoice::Always => Mode::Styled,
+        ColorChoice::Never => Mode::Ansi,
+        ColorChoice::Auto => {
+            if no_color() {
+                Mode::Ansi
+            } else {
+                Mode::Styled
+            }
         }
     }
 }

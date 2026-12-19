@@ -8,12 +8,12 @@ use std::time::{Duration, Instant};
 const BOLD: &str = "\x1b[1m";
 /// ANSI escape sequence (SGR 2) that enables dim text intensity.
 const DIM: &str = "\x1b[2m";
-/// ANSI escape sequence (SGR 0) that resets all terminal text attributes to default.
-const RESET: &str = "\x1b[0m";
+/// ANSI escape sequence (SGR 22) that resets bold and dim intensity without clearing colors.
+const NORMAL_INTENSITY: &str = "\x1b[22m";
 /// ANSI escape sequence (EL0) that clears from the cursor to the end of the current line.
 const ERASE_TO_END: &str = "\x1b[K";
 
-/// Strategy used by [`Countdown`] to clear leftover characters when a line shrinks or finishes.
+/// Strategy used by [`Countdown`] to format and clear progress lines.
 #[derive(Debug)]
 pub enum Mode {
     /// Clears leftover characters using terminal styling capabilities
@@ -77,11 +77,13 @@ impl<W: Write> Output for Countdown<W> {
 
     fn finish(&mut self) {
         if !self.shown.is_empty() {
-            let spaces = " ".repeat(self.shown.len());
             // Best effort cleanup. Ignore IO errors if stderr/pipe is already closed.
             let _ = match self.mode {
                 Mode::Styled | Mode::Ansi => write!(self.out, "\r{ERASE_TO_END}"),
-                Mode::Spaces => write!(self.out, "\r{spaces}\r"),
+                Mode::Spaces => {
+                    let spaces = " ".repeat(self.shown.len());
+                    write!(self.out, "\r{spaces}\r")
+                }
             };
             let _ = self.out.flush();
             self.shown.clear();
@@ -151,7 +153,7 @@ fn countdown_text(remaining: Duration) -> String {
 fn emphasise(text: &str) -> String {
     match text.split_once(' ') {
         Some((first_text, second_text)) => {
-            format!("{BOLD}{first_text}{RESET}{DIM} {second_text}{RESET}")
+            format!("{BOLD}{first_text}{DIM} {second_text}{NORMAL_INTENSITY}")
         }
         None => text.to_string(),
     }

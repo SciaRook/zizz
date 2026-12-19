@@ -144,6 +144,6 @@ fn styled_countdown_is_bold_and_dim() {
 
     assert_eq!(
         drawn(&countdown),
-        "\r\x1b[1m10s\x1b[0m\x1b[2m left\x1b[0m\x1b[K\r\x1b[K"
+        "\r\x1b[1m10s\x1b[2m left\x1b[22m\x1b[K\r\x1b[K"
     );
 }

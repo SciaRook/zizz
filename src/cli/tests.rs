@@ -9,33 +9,64 @@ fn argv(items: &[&str]) -> Vec<String> {
 
 #[test]
 fn parse_valid_commands() {
+    use ColorChoice::*;
     use Command::*;
     use DurationError::*;
     use Wait::*;
 
     let cases = [
         // Durations
-        (&["zizz", "90"][..], Sleep(For(90 * SECOND))),
-        (&["zizz", " 90 "], Sleep(For(90 * SECOND))),
-        (&["zizz", "5m"], Sleep(For(5 * MINUTE))),
-        (&["zizz", "18446744073"], Sleep(For(18446744073 * SECOND))),
-        (&["zizz", "1h30m"], Sleep(For(HOUR + 30 * MINUTE))),
-        (&["zizz", "1.5h"], Sleep(For(HOUR + 30 * MINUTE))),
+        (&["zizz", "90"][..], Sleep(For(90 * SECOND), Auto)),
+        (&["zizz", " 90 "], Sleep(For(90 * SECOND), Auto)),
+        (&["zizz", "5m"], Sleep(For(5 * MINUTE), Auto)),
+        (
+            &["zizz", "18446744073"],
+            Sleep(For(18446744073 * SECOND), Auto),
+        ),
+        (&["zizz", "1h30m"], Sleep(For(HOUR + 30 * MINUTE), Auto)),
+        (&["zizz", "1.5h"], Sleep(For(HOUR + 30 * MINUTE), Auto)),
         // Clock times
-        (&["zizz", "14:30"], Sleep(Until(civil::time(14, 30, 0, 0)))),
+        (
+            &["zizz", "14:30"],
+            Sleep(Until(civil::time(14, 30, 0, 0)), Auto),
+        ),
         (
             &["zizz", " 14:30 "],
-            Sleep(Until(civil::time(14, 30, 0, 0))),
+            Sleep(Until(civil::time(14, 30, 0, 0)), Auto),
         ),
         // Datetimes
         (
             &["zizz", "2026-12-24T08:00"],
-            Sleep(UntilDateTime(civil::date(2026, 12, 24).at(8, 0, 0, 0))),
+            Sleep(
+                UntilDateTime(civil::date(2026, 12, 24).at(8, 0, 0, 0)),
+                Auto,
+            ),
+        ),
+        // Color options
+        (
+            &["zizz", "--color", "auto", "5m"],
+            Sleep(For(5 * MINUTE), Auto),
+        ),
+        (
+            &["zizz", "--color=always", "5m"],
+            Sleep(For(5 * MINUTE), Always),
+        ),
+        (
+            &["zizz", "5m", "--color", "never"],
+            Sleep(For(5 * MINUTE), Never),
+        ),
+        (
+            &["zizz", "--color=ALWAYS", "5m"],
+            Sleep(For(5 * MINUTE), Always),
         ),
         // Dry runs
         (&["zizz", "--dry-run", "5m"], DryRun(For(5 * MINUTE))),
         (&["zizz", "5m", "--dry-run"], DryRun(For(5 * MINUTE))),
         (&["zizz", "-n", "5m"], DryRun(For(5 * MINUTE))),
+        (
+            &["zizz", "--dry-run", "--color=always", "5m"],
+            DryRun(For(5 * MINUTE)),
+        ),
         (
             &["zizz", "--dry-run", "14:30"],
             DryRun(Until(civil::time(14, 30, 0, 0))),
@@ -101,6 +132,9 @@ fn parse_clap_errors() {
         (&["zizz", "--help"], DisplayHelp),
         (&["zizz"], MissingRequiredArgument),
         (&["zizz", "--dry-run"], MissingRequiredArgument),
+        (&["zizz", "--color=always"], MissingRequiredArgument),
+        (&["zizz", "--color", "5m"], InvalidValue),
+        (&["zizz", "--color=sometimes", "5m"], InvalidValue),
         (&["zizz", "-90"], UnknownArgument),
         (&["zizz", "1", "2"], UnknownArgument),
         (&["zizz", "--dry-run", "5m", "6m"], UnknownArgument),

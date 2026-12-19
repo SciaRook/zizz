@@ -1,8 +1,20 @@
 //! Command-line argument definitions and parsing into structured wait commands.
 
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use jiff::civil;
 use zizz::{DurationError, parse_clock_time, parse_date_time, parse_duration};
+
+/// Controls when terminal styling (bold/dim) is emitted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum ColorChoice {
+    // Emit styling if stderr is a terminal and `NO_COLOR` is not set.
+    #[default]
+    Auto,
+    // Always emit styling, overriding `NO_COLOR`.
+    Always,
+    // Never emit styling.
+    Never,
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Wait {
@@ -17,7 +29,7 @@ pub enum Wait {
 #[derive(Debug, PartialEq)]
 pub enum Command {
     DryRun(Wait),
-    Sleep(Wait),
+    Sleep(Wait, ColorChoice),
     InvalidDuration(String, DurationError),
     InvalidClockTime(String),
     InvalidDateTime(String),
@@ -35,17 +47,21 @@ struct Cli {
     #[arg(short = 'n', long)]
     dry_run: bool,
 
+    /// When to use terminal colors and text styling.
+    #[arg(long, value_enum, default_value_t = ColorChoice::Auto, ignore_case = true)]
+    color: ColorChoice,
+
     /// A duration, a clock time, or a date-time.
     wait: String,
 }
 
 /// Decides what zizz should do with its arguments.
 pub fn parse(args: &[String]) -> Result<Command, clap::Error> {
-    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run))
+    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run, cli.color))
 }
 
 /// The command for what to wait for.
-fn wait_command(arg: &str, dry_run: bool) -> Command {
+fn wait_command(arg: &str, dry_run: bool, color: ColorChoice) -> Command {
     let parsed = if arg.contains(['T', 't']) && (arg.contains('-') || arg.contains(':')) {
         parse_date_time_wait(arg)
     } else if arg.contains(':') {
@@ -56,7 +72,7 @@ fn wait_command(arg: &str, dry_run: bool) -> Command {
 
     match parsed {
         Ok(wait) if dry_run => Command::DryRun(wait),
-        Ok(wait) => Command::Sleep(wait),
+        Ok(wait) => Command::Sleep(wait, color),
         Err(err) => err,
     }
 }
