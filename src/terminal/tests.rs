@@ -27,5 +27,5 @@ fn null_handle_returns_false() {
 #[cfg(not(windows))]
 #[test]
 fn a_non_windows_terminal_returns_virtual_terminal() {
-    assert!(enable_virtual_terminal());
+    assert!(enable_virtual_terminal().is_some());
 }
