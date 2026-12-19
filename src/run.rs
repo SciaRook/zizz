@@ -22,8 +22,17 @@ pub fn execute(cmd: Command) -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Sleep(wait, color) => {
-            let mut output: Box<dyn Output> = if io::stderr().is_terminal() {
-                Box::new(Countdown::new(io::stderr(), select_mode(color)))
+            let terminal = io::stderr().is_terminal();
+            let vt = if terminal {
+                enable_virtual_terminal()
+            } else {
+                None
+            };
+            let mut output: Box<dyn Output> = if terminal {
+                Box::new(Countdown::new(
+                    io::stderr(),
+                    select_mode(color, vt.is_some(), no_color()),
+                ))
             } else {
                 Box::new(Silent)
             };
@@ -98,8 +107,9 @@ fn describe(wait: &Wait) -> String {
     }
 }
 
-fn select_mode(color: ColorChoice) -> Mode {
-    if !enable_virtual_terminal() {
+/// How the countdown draws, from `--color`, whether escapes work, and `NO_COLOR`
+fn select_mode(color: ColorChoice, escapes: bool, no_color: bool) -> Mode {
+    if !escapes {
         return Mode::Spaces;
     }
 
@@ -107,7 +117,7 @@ fn select_mode(color: ColorChoice) -> Mode {
         ColorChoice::Always => Mode::Styled,
         ColorChoice::Never => Mode::Ansi,
         ColorChoice::Auto => {
-            if no_color() {
+            if no_color {
                 Mode::Ansi
             } else {
                 Mode::Styled

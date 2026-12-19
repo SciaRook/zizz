@@ -14,7 +14,7 @@ const NORMAL_INTENSITY: &str = "\x1b[22m";
 const ERASE_TO_END: &str = "\x1b[K";
 
 /// Strategy used by [`Countdown`] to format and clear progress lines.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Mode {
     /// Clears leftover characters using terminal styling capabilities
     Styled,

@@ -1,5 +1,12 @@
 //! Enabling ANSI virtual terminal escape sequence processing across platforms.
 
+/// RAII guard that keeps virtual terminal ANSI escape processing enabled while alive.
+#[must_use = "dropping this guard at once switches escape sequences off again"]
+pub struct VirtualTerminal {
+    #[cfg(windows)]
+    restore: Option<(std::os::windows::io::RawHandle, u32)>,
+}
+
 /// Whether the user asked for plain output by setting `NO_COLOR` to anything but empty.
 pub fn no_color() -> bool {
     no_color_value(std::env::var_os("NO_COLOR"))
@@ -7,11 +14,11 @@ pub fn no_color() -> bool {
 
 /// Enables ANSI virtual terminal escape sequence processing on `stderr`.
 ///
-/// Returns `true` if escape sequences can be used (or on non-Windows platforms
-/// where terminals support them natively), and `false` if `stderr` is redirected
+/// Returns `Some(VirtualTerminal)` if escape sequences can be used (which restores
+/// the previous console mode when dropped), or `None` if `stderr` is redirected
 /// or the console mode could not be updated.
 #[cfg(windows)]
-pub fn enable_virtual_terminal() -> bool {
+pub fn enable_virtual_terminal() -> Option<VirtualTerminal> {
     use std::io;
     use std::os::windows::io::AsRawHandle;
 
@@ -21,14 +28,14 @@ pub fn enable_virtual_terminal() -> bool {
 /// Enables ANSI virtual terminal escape sequence processing on `stderr`.
 ///
 /// On non-Windows platforms, terminals support ANSI escape sequences natively,
-/// so this always returns `true`.
+/// so this always returns `Some`.
 #[cfg(not(windows))]
-pub fn enable_virtual_terminal() -> bool {
-    true
+pub fn enable_virtual_terminal() -> Option<VirtualTerminal> {
+    Some(VirtualTerminal {})
 }
 
 #[cfg(windows)]
-fn enable_vt(handle: std::os::windows::io::RawHandle) -> bool {
+fn enable_vt(handle: std::os::windows::io::RawHandle) -> Option<VirtualTerminal> {
     use windows_sys::Win32::System::Console::{
         ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode, SetConsoleMode,
     };
@@ -39,15 +46,35 @@ fn enable_vt(handle: std::os::windows::io::RawHandle) -> bool {
     // The handle is only looked up by Windows, which fails cleanly for any
     // value that isn't an open console handle.
     if unsafe { GetConsoleMode(handle, &mut mode) } == 0 {
-        return false;
+        return None;
     }
 
     if mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING != 0 {
-        return true;
+        return Some(VirtualTerminal { restore: None });
     }
 
     // SAFETY: same handle, this call only reads its arguments.
-    unsafe { SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 }
+    if unsafe { SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) } == 0 {
+        return None;
+    }
+
+    Some(VirtualTerminal {
+        restore: Some((handle, mode)),
+    })
+}
+
+#[cfg(windows)]
+impl Drop for VirtualTerminal {
+    fn drop(&mut self) {
+        use windows_sys::Win32::System::Console::SetConsoleMode;
+
+        if let Some((handle, mode)) = self.restore {
+            // SAFETY: `handle` is the `stderr` console handle validated in `enable_vt`
+            // (which remains open for the life of the process), and `mode` is the exact
+            // mode flags returned by `GetConsoleMode`.
+            unsafe { SetConsoleMode(handle, mode) };
+        }
+    }
 }
 
 fn no_color_value(value: Option<std::ffi::OsString>) -> bool {

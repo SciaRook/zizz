@@ -15,13 +15,13 @@ fn a_file_is_not_a_console() {
     use std::os::windows::io::AsRawHandle;
 
     let file = File::open("Cargo.toml").unwrap();
-    assert!(!enable_vt(file.as_raw_handle()));
+    assert!(enable_vt(file.as_raw_handle()).is_none());
 }
 
 #[cfg(windows)]
 #[test]
 fn null_handle_returns_false() {
-    assert!(!enable_vt(std::ptr::null_mut()));
+    assert!(enable_vt(std::ptr::null_mut()).is_none());
 }
 
 #[cfg(not(windows))]
