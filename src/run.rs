@@ -11,8 +11,8 @@ use zizz::{
 
 use crate::cli::{ColorChoice, Command, Wait};
 
-/// How often zizz wakes up while sleeping
-const TICK: Duration = Duration::from_millis(50);
+/// Target interval between countdown frame updates while sleeping.
+const FRAME: Duration = Duration::from_millis(50);
 
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
@@ -89,7 +89,7 @@ pub fn execute(cmd: Command) -> ExitCode {
 }
 
 fn sleep_for(wait: Duration, output: &mut dyn Output) {
-    sleep_until(Instant::now() + wait, TICK, output);
+    sleep_until(Instant::now() + wait, FRAME, output);
 }
 
 /// The line zizz prints for a dry-run [`Wait`].

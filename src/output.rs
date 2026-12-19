@@ -108,7 +108,8 @@ impl Output for Silent {
     fn finish(&mut self) {}
 }
 
-/// Sleeps until `deadline`, updating `output` at least once every `tick`.
+/// Sleeps until `deadline`, updating `output` on a grid of `frame`-sized steps
+/// counted back from the deadline.
 ///
 /// If `deadline` has already passed, [`Output::finish`] is called immediately without
 /// sleeping or calling [`Output::tick`].
@@ -121,7 +122,7 @@ impl Output for Silent {
 ///
 /// sleep_until(Instant::now(), Duration::from_millis(50), &mut Silent);
 /// ```
-pub fn sleep_until(deadline: Instant, tick: Duration, output: &mut dyn Output) {
+pub fn sleep_until(deadline: Instant, frame: Duration, output: &mut dyn Output) {
     loop {
         let remaining_time = deadline.saturating_duration_since(Instant::now());
 
@@ -131,7 +132,14 @@ pub fn sleep_until(deadline: Instant, tick: Duration, output: &mut dyn Output) {
         }
 
         output.tick(remaining_time);
-        thread::sleep(remaining_time.min(tick));
+
+        let remaining_time = deadline.saturating_duration_since(Instant::now());
+        if remaining_time.is_zero() {
+            output.finish();
+            return;
+        }
+
+        thread::sleep(until_next_frame(remaining_time, frame));
     }
 }
 
@@ -153,6 +161,22 @@ fn emphasise(text: &str) -> String {
             format!("{BOLD}{first_text}{NORMAL_INTENSITY}{DIM} {second_text}{NORMAL_INTENSITY}")
         }
         None => text.to_string(),
+    }
+}
+
+/// How long until the next frame, on a grid of `frame`-sized steps counted
+/// back from the deadline.
+fn until_next_frame(remaining: Duration, frame: Duration) -> Duration {
+    if frame.is_zero() {
+        return remaining;
+    }
+
+    let into_frame = remaining.as_nanos() % frame.as_nanos();
+
+    if into_frame == 0 {
+        frame.min(remaining)
+    } else {
+        u64::try_from(into_frame).map_or(remaining, Duration::from_nanos)
     }
 }
 

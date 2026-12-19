@@ -147,3 +147,24 @@ fn styled_countdown_is_bold_and_dim() {
         "\r\u{1b}[1m10s\u{1b}[22m\u{1b}[2m left\u{1b}[22m\u{1b}[K\r\u{1b}[K"
     );
 }
+
+#[test]
+fn until_next_frame_cases() {
+    let ms = Duration::from_millis;
+
+    let cases = [
+        (ms(120), ms(50), ms(20)),
+        (ms(100), ms(50), ms(50)),
+        (ms(30), ms(50), ms(30)),
+        (ms(9_001), ms(50), ms(1)),
+        (ms(120), Duration::ZERO, ms(120)),
+    ];
+
+    for (remaining, frame, expected) in cases {
+        assert_eq!(
+            until_next_frame(remaining, frame),
+            expected,
+            "remaining: {remaining:?}, frame: {frame:?}"
+        );
+    }
+}
