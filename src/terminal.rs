@@ -30,8 +30,9 @@ fn enable_vt(handle: std::os::windows::io::RawHandle) -> bool {
 
     let mut mode = 0;
 
-    // SAFETY: `handle` comes from std and stays open during the call, and
-    // `mode` is a live local the function may write a `u32` into.
+    // SAFETY: `mode` is a live local the function may write a `u32` into.
+    // The handle is only looked up by Windows, which fails cleanly for any
+    // value that isn't an open console handle.
     if unsafe { GetConsoleMode(handle, &mut mode) } == 0 {
         return false;
     }
