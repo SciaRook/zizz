@@ -105,7 +105,12 @@ impl<W: Write> Output for Countdown<W> {
             // Best effort cleanup. Ignore IO errors if stderr/pipe is already closed.
             let _ = match self.mode {
                 Mode::Styled | Mode::Ansi => write!(self.out, "\r{ERASE_TO_END}"),
-                Mode::Spaces => write!(self.out, "\r{:width$}\r", "", width = self.shown.len()),
+                Mode::Spaces => write!(
+                    self.out,
+                    "\r{:width$}\r",
+                    "",
+                    width = self.shown.chars().count()
+                ),
             };
             let _ = self.out.flush();
             self.shown.clear();
