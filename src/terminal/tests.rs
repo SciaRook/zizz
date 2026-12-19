@@ -1,5 +1,13 @@
 use super::*;
 
+#[test]
+fn no_color_values() {
+    assert!(!no_color_value(None));
+    assert!(!no_color_value(Some("".into())));
+    assert!(no_color_value(Some("1".into())));
+    assert!(no_color_value(Some("0".into())));
+}
+
 #[cfg(windows)]
 #[test]
 fn a_file_is_not_a_console() {

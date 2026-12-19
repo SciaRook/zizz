@@ -87,7 +87,7 @@ fn countdown_text_cases() {
 
 #[test]
 fn countdown_draws_pads_and_erases() {
-    let mut countdown = Countdown::new(Vec::new(), Erase::Spaces);
+    let mut countdown = Countdown::new(Vec::new(), Mode::Spaces);
 
     countdown.tick(Duration::from_secs(10));
     assert_eq!(drawn(&countdown), "\r10s left");
@@ -108,7 +108,7 @@ fn countdown_draws_pads_and_erases() {
 
 #[test]
 fn ansi_countdown_erases_with_escape() {
-    let mut countdown = Countdown::new(Vec::new(), Erase::Ansi);
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi);
 
     countdown.tick(Duration::from_secs(10));
     assert_eq!(drawn(&countdown), "\r10s left\x1b[K");
@@ -129,8 +129,21 @@ fn ansi_countdown_erases_with_escape() {
 
 #[test]
 fn countdown_without_ticks_draws_nothing() {
-    let mut countdown = Countdown::new(Vec::new(), Erase::Spaces);
+    let mut countdown = Countdown::new(Vec::new(), Mode::Spaces);
 
     countdown.finish();
     assert_eq!(drawn(&countdown), "");
+}
+
+#[test]
+fn styled_countdown_is_bold_and_dim() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Styled);
+
+    countdown.tick(Duration::from_secs(10));
+    countdown.finish();
+
+    assert_eq!(
+        drawn(&countdown),
+        "\r\x1b[1m10s\x1b[0m\x1b[2m left\x1b[0m\x1b[K\r\x1b[K"
+    );
 }

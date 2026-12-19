@@ -1,5 +1,10 @@
 //! Enabling ANSI virtual terminal escape sequence processing across platforms.
 
+/// Whether the user asked for plain output by setting `NO_COLOR` to anything but empty.
+pub fn no_color() -> bool {
+    no_color_value(std::env::var_os("NO_COLOR"))
+}
+
 /// Enables ANSI virtual terminal escape sequence processing on `stderr`.
 ///
 /// Returns `true` if escape sequences can be used (or on non-Windows platforms
@@ -43,6 +48,10 @@ fn enable_vt(handle: std::os::windows::io::RawHandle) -> bool {
 
     // SAFETY: same handle, this call only reads its arguments.
     unsafe { SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 }
+}
+
+fn no_color_value(value: Option<std::ffi::OsString>) -> bool {
+    value.is_some_and(|val| !val.is_empty())
 }
 
 #[cfg(test)]

@@ -5,8 +5,8 @@ use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use zizz::{
-    Countdown, Erase, Output, Silent, enable_virtual_terminal, sleep_until, until_clock_time,
-    until_date_time,
+    Countdown, Mode, Output, Silent, enable_virtual_terminal, no_color, sleep_until,
+    until_clock_time, until_date_time,
 };
 
 use crate::cli::{Command, Wait};
@@ -17,12 +17,14 @@ const TICK: Duration = Duration::from_millis(50);
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
     let mut output: Box<dyn Output> = if io::stderr().is_terminal() {
-        let erase = if enable_virtual_terminal() {
-            Erase::Ansi
+        let mode = if !enable_virtual_terminal() {
+            Mode::Spaces
+        } else if no_color() {
+            Mode::Ansi
         } else {
-            Erase::Spaces
+            Mode::Styled
         };
-        Box::new(Countdown::new(io::stderr(), erase))
+        Box::new(Countdown::new(io::stderr(), mode))
     } else {
         Box::new(Silent)
     };
