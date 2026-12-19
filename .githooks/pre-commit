@@ -17,7 +17,9 @@ echo "pre-commit: cargo fmt --check"
 cargo fmt --check
 
 echo "pre-commit: cargo clippy"
+rustup --quiet target add x86_64-unknown-linux-gnu
 cargo clippy --all-targets --quiet -- -D warnings
+cargo clippy --all-targets --target x86_64-unknown-linux-gnu --quiet -- -D warnings
 
 echo "pre-commit: cargo test"
 cargo test --quiet
