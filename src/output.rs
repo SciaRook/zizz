@@ -150,7 +150,7 @@ fn countdown_text(remaining: Duration) -> String {
 fn emphasise(text: &str) -> String {
     match text.split_once(' ') {
         Some((first_text, second_text)) => {
-            format!("{BOLD}{first_text}{DIM} {second_text}{NORMAL_INTENSITY}")
+            format!("{BOLD}{first_text}{NORMAL_INTENSITY}{DIM} {second_text}{NORMAL_INTENSITY}")
         }
         None => text.to_string(),
     }
