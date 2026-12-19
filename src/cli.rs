@@ -7,12 +7,12 @@ use zizz::{DurationError, parse_clock_time, parse_date_time, parse_duration};
 /// Controls when terminal styling (bold/dim) is emitted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
 pub enum ColorChoice {
-    // Emit styling if stderr is a terminal and `NO_COLOR` is not set.
+    /// Emit styling if stderr is a terminal and `NO_COLOR` is not set.
     #[default]
     Auto,
-    // Always emit styling, overriding `NO_COLOR`.
+    /// Always emit styling, overriding `NO_COLOR`.
     Always,
-    // Never emit styling.
+    /// Never emit styling.
     Never,
 }
 
