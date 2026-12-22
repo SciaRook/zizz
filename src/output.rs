@@ -12,6 +12,8 @@ const DIM: &str = "\x1b[2m";
 const NORMAL_INTENSITY: &str = "\x1b[22m";
 /// ANSI escape sequence (EL0) that clears from the cursor to the end of the current line.
 const ERASE_TO_END: &str = "\x1b[K";
+/// Maximum cells in a fitted progress bar so ultrawide terminals remain readable.
+const MAX_BAR_WIDTH: usize = 50;
 
 /// Strategy used by [`Countdown`] to format and clear progress lines.
 #[derive(Debug, PartialEq, Eq)]
@@ -268,7 +270,10 @@ fn fit_bar(columns: usize, total: Duration) -> Option<usize> {
     // Ensure that text isn't written all the way to the last column as
     // some consoles wrap if written there.
     let reserved = countdown_text(total).chars().count() + 2;
-    columns.checked_sub(reserved).filter(|&cells| cells > 0)
+    columns
+        .checked_sub(reserved)
+        .filter(|&cells| cells > 0)
+        .map(|cells| cells.min(MAX_BAR_WIDTH))
 }
 
 #[cfg(test)]

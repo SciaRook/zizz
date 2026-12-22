@@ -231,10 +231,16 @@ fn fit_bar_cases() {
     let s = Duration::from_secs;
 
     let cases = [
-        (80, s(42), Some(70)),
-        (80, s(3_600), Some(68)),
+        // Wide terminals clamp to MAX_BAR_WIDTH
+        (300, s(42), Some(MAX_BAR_WIDTH)),
+        (80, s(42), Some(MAX_BAR_WIDTH)),
+        (80, s(3_600), Some(MAX_BAR_WIDTH)),
+        // Terminals narrower than MAX_BAR_WIDTH + reserved fit available space
+        (30, s(42), Some(20)),
+        (30, s(3_600), Some(18)),
         (12, s(4), Some(3)),
         (10, s(4), Some(1)),
+        // Too narrow for even 1 cell returns None
         (9, s(4), None),
         (0, s(4), None),
     ];
