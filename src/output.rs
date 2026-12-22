@@ -26,6 +26,17 @@ pub enum Mode {
     Spaces,
 }
 
+/// What [`Countdown`] draws in front of the countdown text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Decoration {
+    /// Only the text.
+    Plain,
+    /// A progress bar this many cells wide.
+    Bar(usize),
+    /// A spinner that turns as time passes.
+    Spinner,
+}
+
 /// Displays progress updates while `zizz` is sleeping.
 pub trait Output {
     /// Called once, before the first tick, with the whole wait.
@@ -44,8 +55,7 @@ pub struct Countdown<W> {
     shown: String,
     out: W,
     mode: Mode,
-    /// Cells in the progress bar, or `None` for the countdown text alone.
-    bar_width: Option<usize>,
+    decoration: Decoration,
     /// The whole wait, from [`Output::start`].
     total: Duration,
     /// Terminal columns to fit the bar into, from [`Countdown::fit_to`].
@@ -59,7 +69,7 @@ impl<W: Write> Countdown<W> {
             shown: String::new(),
             out,
             mode,
-            bar_width: None,
+            decoration: Decoration::Plain,
             total: Duration::ZERO,
             columns: None,
         }
@@ -67,7 +77,13 @@ impl<W: Write> Countdown<W> {
 
     /// Draws a progress bar `width` cells wide in front of the countdown text.
     pub fn with_bar(mut self, width: usize) -> Self {
-        self.bar_width = Some(width);
+        self.decoration = Decoration::Bar(width);
+        self
+    }
+
+    /// Draws a spinner in front of the countdown text.
+    pub fn with_spinner(mut self) -> Self {
+        self.decoration = Decoration::Spinner;
         self
     }
 
@@ -82,18 +98,18 @@ impl<W: Write> Output for Countdown<W> {
     fn start(&mut self, total: Duration) {
         self.total = total;
 
-        if self.bar_width.is_some() {
-            if let Some(columns) = self.columns {
-                self.bar_width = fit_bar(columns, total);
-            }
+        if let (Decoration::Bar(_), Some(columns)) = (self.decoration, self.columns) {
+            self.decoration = fit_bar(columns, total).map_or(Decoration::Plain, Decoration::Bar);
         }
     }
 
     fn tick(&mut self, remaining: Duration) {
         let text = countdown_text(remaining);
-        let prefix = match self.bar_width {
-            Some(width) => bar(self.total.saturating_sub(remaining), self.total, width) + " ",
-            None => String::new(),
+        let elapsed = self.total.saturating_sub(remaining);
+        let prefix = match self.decoration {
+            Decoration::Plain => String::new(),
+            Decoration::Bar(width) => bar(elapsed, self.total, width) + " ",
+            Decoration::Spinner => format!("{} ", spinner_frame(elapsed, &SPINNER)),
         };
         let output_text = format!("{prefix}{text}");
 
@@ -274,6 +290,23 @@ fn fit_bar(columns: usize, total: Duration) -> Option<usize> {
         .checked_sub(reserved)
         .filter(|&cells| cells > 0)
         .map(|cells| cells.min(MAX_BAR_WIDTH))
+}
+
+/// One turn of the spinner, in braille dots.
+const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+/// One turn of the spinner in plain ASCII, for fonts without braille.
+#[expect(dead_code, reason = "ASCII fallback uses it")]
+const ASCII_SPINNER: [char; 4] = ['|', '/', '-', '\\'];
+
+/// How long each spinner character stays on screen.
+const SPINNER_STEP: Duration = Duration::from_millis(80);
+
+/// The character of `frames` to show once `elapsed` has passed.
+fn spinner_frame(elapsed: Duration, frames: &[char]) -> char {
+    let step = elapsed.as_nanos() / SPINNER_STEP.as_nanos();
+    // The remainder is below `frames.len()` to make it fit in a `usize`
+    frames[(step % frames.len() as u128) as usize]
 }
 
 #[cfg(test)]

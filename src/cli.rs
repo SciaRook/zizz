@@ -43,6 +43,8 @@ pub enum Style {
     Countdown,
     /// A progress bar, then the seconds left.
     Bar,
+    /// A spinner, then the seconds left.
+    Spinner,
 }
 
 /// Sleep for a duration, until a clock time, or until a date-time

@@ -127,6 +127,10 @@ fn parse_valid_commands() {
             &["zizz", "--style", "bar", "5m"],
             Sleep(For(5 * MINUTE), Auto, Bar),
         ),
+        (
+            &["zizz", "--style", "spinner", "5m"],
+            Sleep(For(5 * MINUTE), Auto, Spinner),
+        ),
     ];
 
     for (args, expected) in cases {

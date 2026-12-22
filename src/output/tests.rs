@@ -277,3 +277,34 @@ fn too_narrow_for_a_bar_draws_only_text() {
 
     assert_eq!(drawn(&countdown), "\r3s left\x1b[K");
 }
+
+#[test]
+fn spinner_frame_cases() {
+    let ms = Duration::from_millis;
+    let frames = ['a', 'b', 'c'];
+
+    let cases = [
+        (ms(0), 'a'),
+        (ms(79), 'a'),
+        (ms(80), 'b'),
+        (ms(160), 'c'),
+        (ms(240), 'a'),
+        (ms(1_000), 'a'),
+    ];
+
+    for (elapsed, expected) in cases {
+        assert_eq!(spinner_frame(elapsed, &frames), expected, "{elapsed:?}");
+    }
+}
+
+#[test]
+fn countdown_with_spinner_turns_with_time() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi).with_spinner();
+
+    countdown.start(Duration::from_secs(4));
+    countdown.tick(Duration::from_secs(4));
+    countdown.tick(Duration::from_millis(3_950));
+    countdown.tick(Duration::from_millis(3_920));
+
+    assert_eq!(drawn(&countdown), "\r⠋ 4s left\x1b[K\r⠙ 4s left\x1b[K");
+}

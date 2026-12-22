@@ -43,6 +43,7 @@ pub fn execute(cmd: Command) -> ExitCode {
                             None => Box::new(countdown),
                         }
                     }
+                    Style::Spinner => Box::new(countdown.with_spinner()),
                 }
             } else {
                 Box::new(Silent)
