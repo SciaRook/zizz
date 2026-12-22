@@ -29,3 +29,9 @@ fn null_handle_returns_false() {
 fn a_non_windows_terminal_returns_virtual_terminal() {
     assert!(enable_virtual_terminal().is_some());
 }
+
+#[test]
+fn a_file_has_no_width() {
+    let file = std::fs::File::open("Cargo.toml").unwrap();
+    assert_eq!(width_of(&file), None);
+}

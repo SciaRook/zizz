@@ -82,5 +82,56 @@ fn no_color_value(value: Option<std::ffi::OsString>) -> bool {
     value.is_some_and(|val| !val.is_empty())
 }
 
+/// How many columns wide the terminal behind `stderr` is, or `None` if
+/// `stderr` isn't a terminal or the terminal doesn't say.
+pub fn terminal_width() -> Option<usize> {
+    width_of(&std::io::stderr())
+}
+
+#[cfg(windows)]
+fn width_of(stream: &impl std::os::windows::io::AsRawHandle) -> Option<usize> {
+    use windows_sys::Win32::System::Console::{
+        CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo,
+    };
+
+    let mut info = CONSOLE_SCREEN_BUFFER_INFO::default();
+
+    // SAFETY: `info` is a live local that `GetConsoleScreenBufferInfo` writes a
+    // `CONSOLE_SCREEN_BUFFER_INFO` into. Windows validates the handle and returns 0
+    // if it is not an open console screen buffer handle.
+    if unsafe { GetConsoleScreenBufferInfo(stream.as_raw_handle(), &mut info) } == 0 {
+        return None;
+    }
+
+    // The visible window
+    let window = info.srWindow;
+    let columns = i32::from(window.Right) - i32::from(window.Left) + 1;
+    usize::try_from(columns).ok().filter(|&columns| columns > 0)
+}
+
+#[cfg(unix)]
+fn width_of(stream: &impl std::os::fd::AsRawFd) -> Option<usize> {
+    let mut size = libc::winsize {
+        ws_row: 0,
+        ws_col: 0,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+
+    // SAFETY: `size` is a live local that `TIOCGWINSZ` writes a `libc::winsize` into.
+    // The kernel validates the file descriptor and returns -1 (setting `errno`) if
+    // it is not an open terminal.
+    if unsafe { libc::ioctl(stream.as_raw_fd(), libc::TIOCGWINSZ, &mut size) } != 0 {
+        return None;
+    }
+
+    Some(usize::from(size.ws_col)).filter(|&columns| columns > 0)
+}
+
+#[cfg(not(any(windows, unix)))]
+fn width_of<T>(_stream: &T) -> Option<usize> {
+    None
+}
+
 #[cfg(test)]
 mod tests;
