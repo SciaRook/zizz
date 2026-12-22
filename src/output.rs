@@ -56,8 +56,8 @@ pub struct Countdown<W> {
     out: W,
     mode: Mode,
     decoration: Decoration,
-    /// The whole wait, from [`Output::start`].
-    total: Duration,
+    /// The whole wait, from [`Output::start`] (or the first [`Output::tick`] if `start` was not called).
+    total: Option<Duration>,
     /// Terminal columns to fit the bar into, from [`Countdown::fit_to`].
     columns: Option<usize>,
 }
@@ -70,7 +70,7 @@ impl<W: Write> Countdown<W> {
             out,
             mode,
             decoration: Decoration::Plain,
-            total: Duration::ZERO,
+            total: None,
             columns: None,
         }
     }
@@ -92,23 +92,33 @@ impl<W: Write> Countdown<W> {
         self.columns = Some(columns);
         self
     }
+
+    fn ensure_started(&mut self, total: Duration) -> Duration {
+        *self.total.get_or_insert_with(|| {
+            if let (Decoration::Bar(_), Some(columns)) = (self.decoration, self.columns) {
+                self.decoration =
+                    fit_bar(columns, total).map_or(Decoration::Plain, Decoration::Bar);
+            }
+            total
+        })
+    }
 }
 
 impl<W: Write> Output for Countdown<W> {
     fn start(&mut self, total: Duration) {
-        self.total = total;
+        self.total = None;
 
-        if let (Decoration::Bar(_), Some(columns)) = (self.decoration, self.columns) {
-            self.decoration = fit_bar(columns, total).map_or(Decoration::Plain, Decoration::Bar);
-        }
+        self.ensure_started(total);
     }
 
     fn tick(&mut self, remaining: Duration) {
+        let total = self.ensure_started(remaining);
+        let elapsed = total.saturating_sub(remaining);
+
         let text = countdown_text(remaining);
-        let elapsed = self.total.saturating_sub(remaining);
         let prefix = match self.decoration {
             Decoration::Plain => String::new(),
-            Decoration::Bar(width) => bar(elapsed, self.total, width) + " ",
+            Decoration::Bar(width) => bar(elapsed, total, width) + " ",
             Decoration::Spinner => format!("{} ", spinner_frame(elapsed, &SPINNER)),
         };
         let output_text = format!("{prefix}{text}");
