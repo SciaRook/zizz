@@ -46,6 +46,8 @@ pub struct Countdown<W> {
     bar_width: Option<usize>,
     /// The whole wait, from [`Output::start`].
     total: Duration,
+    /// Terminal columns to fit the bar into, from [`Countdown::fit_to`].
+    columns: Option<usize>,
 }
 
 impl<W: Write> Countdown<W> {
@@ -57,6 +59,7 @@ impl<W: Write> Countdown<W> {
             mode,
             bar_width: None,
             total: Duration::ZERO,
+            columns: None,
         }
     }
 
@@ -65,11 +68,23 @@ impl<W: Write> Countdown<W> {
         self.bar_width = Some(width);
         self
     }
+
+    /// Sizes the bar, once the whole wait is known, to fill `columns`.
+    pub fn fit_to(mut self, columns: usize) -> Self {
+        self.columns = Some(columns);
+        self
+    }
 }
 
 impl<W: Write> Output for Countdown<W> {
     fn start(&mut self, total: Duration) {
         self.total = total;
+
+        if self.bar_width.is_some() {
+            if let Some(columns) = self.columns {
+                self.bar_width = fit_bar(columns, total);
+            }
+        }
     }
 
     fn tick(&mut self, remaining: Duration) {
@@ -245,6 +260,15 @@ fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
         }
     }
     bar
+}
+
+/// Bar cells that fit in `columns` next to the countdown text for `total`,
+/// or `None` if not even one does.
+fn fit_bar(columns: usize, total: Duration) -> Option<usize> {
+    // Ensure that text isn't written all the way to the last column as
+    // some consoles wrap if written there.
+    let reserved = countdown_text(total).chars().count() + 2;
+    columns.checked_sub(reserved).filter(|&cells| cells > 0)
 }
 
 #[cfg(test)]

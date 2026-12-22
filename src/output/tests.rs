@@ -225,3 +225,49 @@ fn spaces_countdown_with_bar_draws_bar_then_text() {
 
     assert_eq!(drawn(&countdown), "\r█    3s left\r            \r");
 }
+
+#[test]
+fn fit_bar_cases() {
+    let s = Duration::from_secs;
+
+    let cases = [
+        (80, s(42), Some(70)),
+        (80, s(3_600), Some(68)),
+        (12, s(4), Some(3)),
+        (10, s(4), Some(1)),
+        (9, s(4), None),
+        (0, s(4), None),
+    ];
+
+    for (columns, total, expected) in cases {
+        assert_eq!(
+            fit_bar(columns, total),
+            expected,
+            "{columns} columns, {total:?}"
+        );
+    }
+}
+
+#[test]
+fn countdown_fits_the_bar_to_the_columns() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_bar(20)
+        .fit_to(12);
+
+    countdown.start(Duration::from_secs(4));
+    countdown.tick(Duration::from_secs(3));
+
+    assert_eq!(drawn(&countdown), "\r▊   3s left\x1b[K");
+}
+
+#[test]
+fn too_narrow_for_a_bar_draws_only_text() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_bar(20)
+        .fit_to(9);
+
+    countdown.start(Duration::from_secs(4));
+    countdown.tick(Duration::from_secs(3));
+
+    assert_eq!(drawn(&countdown), "\r3s left\x1b[K");
+}

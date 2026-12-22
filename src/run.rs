@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use zizz::{
     Countdown, Mode, Output, Silent, enable_virtual_terminal, no_color, sleep_until,
-    until_clock_time, until_date_time,
+    terminal_width, until_clock_time, until_date_time,
 };
 
 use crate::cli::{ColorChoice, Command, Style, Wait};
@@ -14,7 +14,7 @@ use crate::cli::{ColorChoice, Command, Style, Wait};
 /// Target interval between countdown frame updates while sleeping.
 const FRAME: Duration = Duration::from_millis(50);
 
-/// Cells in the progress bar, until it fits the terminal.
+/// Cells in the progress bar when the terminal doesn't say how wide it is.
 const BAR_WIDTH: usize = 20;
 
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
@@ -36,7 +36,13 @@ pub fn execute(cmd: Command) -> ExitCode {
                     Countdown::new(io::stderr(), select_mode(color, vt.is_some(), no_color()));
                 match style {
                     Style::Countdown => Box::new(countdown),
-                    Style::Bar => Box::new(countdown.with_bar(BAR_WIDTH)),
+                    Style::Bar => {
+                        let countdown = countdown.with_bar(BAR_WIDTH);
+                        match terminal_width() {
+                            Some(columns) => Box::new(countdown.fit_to(columns)),
+                            None => Box::new(countdown),
+                        }
+                    }
                 }
             } else {
                 Box::new(Silent)
