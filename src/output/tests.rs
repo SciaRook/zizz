@@ -308,3 +308,16 @@ fn countdown_with_spinner_turns_with_time() {
 
     assert_eq!(drawn(&countdown), "\r⠋ 4s left\x1b[K\r⠙ 4s left\x1b[K");
 }
+
+#[test]
+fn countdown_without_start_takes_the_total_from_the_first_tick() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi).with_bar(4);
+
+    countdown.tick(Duration::from_secs(4));
+    countdown.tick(Duration::from_secs(3));
+
+    assert_eq!(
+        drawn(&countdown),
+        "\r     4s left\x1b[K\r█    3s left\x1b[K"
+    );
+}
