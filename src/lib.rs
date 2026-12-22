@@ -33,5 +33,5 @@ mod terminal;
 
 pub use clock::{parse_clock_time, parse_date_time, until_clock_time, until_date_time};
 pub use duration::{DAY, DurationError, HOUR, MINUTE, SECOND, parse_duration};
-pub use output::{Countdown, Mode, Output, Silent, sleep_until};
+pub use output::{Countdown, Mode, Output, Silent, TimeFormat, sleep_until};
 pub use terminal::{enable_virtual_terminal, no_color, terminal_width};

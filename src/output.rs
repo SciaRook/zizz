@@ -15,6 +15,18 @@ const ERASE_TO_END: &str = "\x1b[K";
 /// Maximum cells in a fitted progress bar so ultrawide terminals remain readable.
 const MAX_BAR_WIDTH: usize = 50;
 
+/// How [`Countdown`] writes the time left.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TimeFormat {
+    /// `1h 02m 05s left`
+    #[default]
+    Human,
+    /// `1:02:05 left`
+    Clock,
+    /// `3725s left`
+    Seconds,
+}
+
 /// Strategy used by [`Countdown`] to format and clear progress lines.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -60,6 +72,7 @@ pub struct Countdown<W> {
     total: Option<Duration>,
     /// Terminal columns to fit the bar into, from [`Countdown::fit_to`].
     columns: Option<usize>,
+    format: TimeFormat,
 }
 
 impl<W: Write> Countdown<W> {
@@ -72,6 +85,7 @@ impl<W: Write> Countdown<W> {
             decoration: Decoration::Plain,
             total: None,
             columns: None,
+            format: TimeFormat::default(),
         }
     }
 
@@ -97,7 +111,7 @@ impl<W: Write> Countdown<W> {
         *self.total.get_or_insert_with(|| {
             if let (Decoration::Bar(_), Some(columns)) = (self.decoration, self.columns) {
                 self.decoration =
-                    fit_bar(columns, total).map_or(Decoration::Plain, Decoration::Bar);
+                    fit_bar(columns, total, self.format).map_or(Decoration::Plain, Decoration::Bar);
             }
             total
         })
@@ -115,7 +129,7 @@ impl<W: Write> Output for Countdown<W> {
         let total = self.ensure_started(remaining);
         let elapsed = total.saturating_sub(remaining);
 
-        let text = countdown_text(remaining);
+        let text = countdown_text(remaining, self.format);
         let prefix = match self.decoration {
             Decoration::Plain => String::new(),
             Decoration::Bar(width) => bar(elapsed, total, width) + " ",
@@ -218,7 +232,7 @@ pub fn sleep_until(deadline: Instant, frame: Duration, output: &mut dyn Output) 
     }
 }
 
-fn countdown_text(remaining: Duration) -> String {
+fn countdown_text(remaining: Duration, format: TimeFormat) -> String {
     let mut seconds_part = remaining.as_secs();
     let nanos_part = remaining.subsec_nanos();
 
@@ -226,12 +240,27 @@ fn countdown_text(remaining: Duration) -> String {
         seconds_part += 1;
     }
 
-    format!("{seconds_part}s left")
+    let (hours, minutes, seconds) = (
+        seconds_part / 3600,
+        seconds_part / 60 % 60,
+        seconds_part % 60,
+    );
+
+    // Units below the largest get two digits, making sure the text never gets wider
+    // as time runs out. fit_bar depends on that
+    match format {
+        TimeFormat::Seconds => format!("{seconds_part}s left"),
+        TimeFormat::Human if hours > 0 => format!("{hours}h {minutes:02}m {seconds:02}s left"),
+        TimeFormat::Human if minutes > 0 => format!("{minutes}m {seconds:02}s left"),
+        TimeFormat::Human => format!("{seconds}s left"),
+        TimeFormat::Clock if hours > 0 => format!("{hours}:{minutes:02}:{seconds:02} left"),
+        TimeFormat::Clock => format!("{minutes}:{seconds:02} left"),
+    }
 }
 
 /// `text` with its first word bold and the rest dim
 fn emphasise(text: &str) -> String {
-    match text.split_once(' ') {
+    match text.rsplit_once(' ') {
         Some((first_text, second_text)) => {
             format!("{BOLD}{first_text}{NORMAL_INTENSITY}{DIM} {second_text}{NORMAL_INTENSITY}")
         }
@@ -292,10 +321,10 @@ fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
 
 /// Bar cells that fit in `columns` next to the countdown text for `total`,
 /// or `None` if not even one does.
-fn fit_bar(columns: usize, total: Duration) -> Option<usize> {
+fn fit_bar(columns: usize, total: Duration, format: TimeFormat) -> Option<usize> {
     // Ensure that text isn't written all the way to the last column as
     // some consoles wrap if written there.
-    let reserved = countdown_text(total).chars().count() + 2;
+    let reserved = countdown_text(total, format).chars().count() + 2;
     columns
         .checked_sub(reserved)
         .filter(|&cells| cells > 0)

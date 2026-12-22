@@ -85,7 +85,11 @@ fn countdown_text_cases() {
     ];
 
     for (duration, expected) in cases {
-        assert_eq!(countdown_text(duration), expected, "input: {duration:?}");
+        assert_eq!(
+            countdown_text(duration, TimeFormat::Seconds),
+            expected,
+            "input: {duration:?}"
+        );
     }
 }
 
@@ -247,7 +251,7 @@ fn fit_bar_cases() {
 
     for (columns, total, expected) in cases {
         assert_eq!(
-            fit_bar(columns, total),
+            fit_bar(columns, total, TimeFormat::Seconds),
             expected,
             "{columns} columns, {total:?}"
         );
@@ -319,5 +323,56 @@ fn countdown_without_start_takes_the_total_from_the_first_tick() {
     assert_eq!(
         drawn(&countdown),
         "\r     4s left\x1b[K\r█    3s left\x1b[K"
+    );
+}
+
+#[test]
+fn human_and_clock_test_cases() {
+    let s = Duration::from_secs;
+
+    let cases = [
+        (s(45), "45s left", "0:45 left"),
+        (s(60), "1m 00s left", "1:00 left"),
+        (s(90), "1m 30s left", "1:30 left"),
+        (Duration::from_millis(119_001), "2m 00s left", "2:00 left"),
+        (s(3_599), "59m 59s left", "59:59 left"),
+        (s(3_725), "1h 02m 05s left", "1:02:05 left"),
+        (s(90_061), "25h 01m 01s left", "25:01:01 left"),
+    ];
+
+    for (remaining, human, clock) in cases {
+        assert_eq!(countdown_text(remaining, TimeFormat::Human), human);
+        assert_eq!(countdown_text(remaining, TimeFormat::Clock), clock);
+    }
+}
+
+#[test]
+fn text_never_gets_wider_as_time_runs_out() {
+    for format in [TimeFormat::Human, TimeFormat::Clock, TimeFormat::Seconds] {
+        let mut previous = countdown_text(Duration::ZERO, format).chars().count();
+
+        for seconds in 1..=100_000 {
+            let width = countdown_text(Duration::from_secs(seconds), format)
+                .chars()
+                .count();
+            assert!(
+                width >= previous,
+                "{format:?}: {seconds}s is narrower than {}s",
+                seconds - 1
+            );
+            previous = width;
+        }
+    }
+}
+
+#[test]
+fn styled_human_text_bolds_the_whole_time() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Styled);
+
+    countdown.tick(Duration::from_secs(90));
+
+    assert_eq!(
+        drawn(&countdown),
+        "\r\u{1b}[1m1m 30s\u{1b}[22m\u{1b}[2m left\u{1b}[22m\u{1b}[K"
     );
 }
