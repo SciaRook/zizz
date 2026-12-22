@@ -17,3 +17,6 @@ jiff = "1.1.0"
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Console"] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
