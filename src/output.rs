@@ -301,12 +301,7 @@ const EIGHTHS: [char; 8] = [
 /// A bar `width` cells wide, filled to how much of `total` has `elapsed`,
 /// in steps of an eigth of a cell.
 fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
-    let steps = width as u128 * 8;
-    let filled = if total.is_zero() {
-        steps
-    } else {
-        (elapsed.as_nanos() * steps / total.as_nanos()).min(steps)
-    };
+    let filled = filled_steps(elapsed, total, width as u128 * 8);
 
     // `filled` is at most `width * 8`, these fit back in a `usize`.
     let full = (filled / 8) as usize;
@@ -323,6 +318,16 @@ fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
         }
     }
     bar
+}
+
+/// How many of `steps` are filled once `elapsed` of `total` has passed.
+/// A zero `total` counts as done.
+fn filled_steps(elapsed: Duration, total: Duration, steps: u128) -> u128 {
+    if total.is_zero() {
+        steps
+    } else {
+        (elapsed.as_nanos() * steps / total.as_nanos()).min(steps)
+    }
 }
 
 /// Bar cells that fit in `columns` next to the countdown text for `total`,
