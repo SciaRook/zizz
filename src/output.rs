@@ -264,7 +264,7 @@ fn countdown_text(remaining: Duration, format: TimeFormat) -> String {
     }
 }
 
-/// `text` with its first word bold and the rest dim
+/// `text` with everything before its last word bold and the last word dim.
 fn emphasise(text: &str) -> String {
     match text.rsplit_once(' ') {
         Some((first_text, second_text)) => {
