@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Library API:
-  - `VirtualTerminal` can be named from outside the crate, as `zizz:VirtualTerminal`. In 0.2.0, `enable_virtual_terminal` returned it but it wasn't exported.
+  - `VirtualTerminal` can be named from outside the crate, as `zizz::VirtualTerminal`. In 0.2.0, `enable_virtual_terminal` returned it but it wasn't exported.
 
 ## [0.2.0] - 2026-12-23
 
