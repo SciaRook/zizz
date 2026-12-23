@@ -1,6 +1,6 @@
 //! Command-line argument definitions and parsing into structured wait commands.
 
-use clap::{Parser, ValueEnum};
+use clap::{Args, Parser, ValueEnum};
 use jiff::civil;
 use zizz::{DurationError, TimeFormat, parse_clock_time, parse_date_time, parse_duration};
 
@@ -24,10 +24,18 @@ pub enum Command {
 }
 
 /// How zizz draws while it sleeps, from the flags.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Args)]
 pub struct Look {
+    /// When to use terminal colors and text styling.
+    #[arg(long, value_enum, default_value_t = ColorChoice::Auto, ignore_case = true)]
     pub color: ColorChoice,
+
+    /// What to draw while sleeping.
+    #[arg(long, value_enum, default_value_t = Style::Countdown, ignore_case = true)]
     pub style: Style,
+
+    /// How to write the time left.
+    #[arg(long, value_enum, default_value_t = Format::Human, ignore_case = true)]
     pub format: Format,
 }
 
@@ -91,17 +99,8 @@ struct Cli {
     #[arg(short = 'n', long)]
     dry_run: bool,
 
-    /// When to use terminal colors and text styling.
-    #[arg(long, value_enum, default_value_t = ColorChoice::Auto, ignore_case = true)]
-    color: ColorChoice,
-
-    /// What to draw while sleeping.
-    #[arg(long, value_enum, default_value_t = Style::Countdown, ignore_case = true)]
-    style: Style,
-
-    /// How to write the time left.
-    #[arg(long, value_enum, default_value_t = Format::Human, ignore_case = true)]
-    format: Format,
+    #[command(flatten)]
+    look: Look,
 
     /// A duration, a clock time, or a date-time.
     wait: String,
@@ -109,14 +108,7 @@ struct Cli {
 
 /// Decides what zizz should do with its arguments.
 pub fn parse(args: &[String]) -> Result<Command, clap::Error> {
-    Cli::try_parse_from(args).map(|cli| {
-        let look = Look {
-            color: cli.color,
-            style: cli.style,
-            format: cli.format,
-        };
-        wait_command(&cli.wait, cli.dry_run, look)
-    })
+    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run, cli.look))
 }
 
 /// The command for what to wait for.
