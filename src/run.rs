@@ -26,13 +26,17 @@ pub fn execute(cmd: Command) -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Sleep(wait, look) => {
-            let terminal = io::stderr().is_terminal();
-            let vt = if terminal {
+            let draw = should_draw(
+                io::stderr().is_terminal(),
+                look.quiet,
+                env::var("TERM").ok().as_deref(),
+            );
+            let vt = if draw {
                 enable_virtual_terminal()
             } else {
                 None
             };
-            let mut output: Box<dyn Output> = if terminal {
+            let mut output: Box<dyn Output> = if draw {
                 let countdown = Countdown::new(
                     io::stderr(),
                     select_mode(look.color, vt.is_some(), no_color()),
@@ -185,6 +189,12 @@ fn guess_charset(windows: bool, var: impl Fn(&str) -> Option<String>) -> Charset
             None => Charset::Unicode,
         }
     }
+}
+
+/// Whether zizz draws anything at all: only on a terminal, not with
+/// `--quiet`, and not in a terminal that says it can't move the cursor.
+fn should_draw(terminal: bool, quiet: bool, term: Option<&str>) -> bool {
+    terminal && !quiet && term != Some("dumb")
 }
 
 #[cfg(test)]

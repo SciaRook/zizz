@@ -41,6 +41,9 @@ pub struct Look {
     /// Which characters to draw the bar and spinner with.
     #[arg(long, value_enum, default_value_t, ignore_case = true)]
     pub charset: CharsetChoice,
+
+    #[arg(short, long)]
+    pub quiet: bool,
 }
 
 /// Controls when terminal styling (bold/dim) is emitted.

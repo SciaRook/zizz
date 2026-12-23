@@ -108,3 +108,23 @@ fn guess_charset_cases() {
         );
     }
 }
+
+#[test]
+fn should_draw_cases() {
+    let cases = [
+        (true, false, None, true),
+        (true, false, Some("xterm-256color"), true),
+        (false, false, None, false),
+        (true, true, None, false),
+        (true, false, Some("dumb"), false),
+        (false, false, Some("dumb"), false),
+    ];
+
+    for (terminal, quiet, term, expected) in cases {
+        assert_eq!(
+            should_draw(terminal, quiet, term),
+            expected,
+            "terminal: {terminal}, quiet: {quiet}, TERM: {term:?}"
+        );
+    }
+}

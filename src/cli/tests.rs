@@ -38,6 +38,15 @@ fn parse_valid_commands() {
         charset: CharsetChoice::Ascii,
         ..look
     };
+    let quiet = Look {
+        quiet: true,
+        ..look
+    };
+    let quiet_bar = Look {
+        quiet: true,
+        style: Bar,
+        ..look
+    };
 
     let cases = [
         // Durations
@@ -163,6 +172,13 @@ fn parse_valid_commands() {
             &["zizz", "--charset=ascii", "5m"],
             Sleep(For(5 * MINUTE), ascii),
         ),
+        (&["zizz", "-q", "5m"], Sleep(For(5 * MINUTE), quiet)),
+        (&["zizz", "--quiet", "5m"], Sleep(For(5 * MINUTE), quiet)),
+        (
+            &["zizz", "-q", "--style", "bar", "5m"],
+            Sleep(For(5 * MINUTE), quiet_bar),
+        ),
+        (&["zizz", "-qn", "5m"], DryRun(For(5 * MINUTE))),
     ];
 
     for (args, expected) in cases {
@@ -215,4 +231,10 @@ fn format_converts_to_time_format() {
     for (format, expected) in cases {
         assert_eq!(TimeFormat::from(format), expected);
     }
+}
+
+#[test]
+fn cli_definition_is_valid() {
+    use clap::CommandFactory;
+    Cli::command().debug_assert();
 }
