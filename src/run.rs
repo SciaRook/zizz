@@ -1,6 +1,7 @@
 //! Execution of parsed CLI commands, dry-run formatting, and process exit codes.
 
 use jiff::ZonedDateTime;
+use std::env;
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -37,7 +38,10 @@ pub fn execute(cmd: Command) -> ExitCode {
                     select_mode(look.color, vt.is_some(), no_color()),
                 )
                 .with_format(look.format.into())
-                .with_charset(select_charset(look.charset));
+                .with_charset(select_charset(
+                    look.charset,
+                    guess_charset(cfg!(windows), |name| env::var(name).ok()),
+                ));
                 match look.style {
                     Style::Countdown => Box::new(countdown),
                     Style::Bar => {
@@ -143,11 +147,43 @@ fn select_mode(color: ColorChoice, escapes: bool, no_color: bool) -> Mode {
 }
 
 /// The characters to draw with, from `--charset`.
-fn select_charset(choice: CharsetChoice) -> Charset {
+fn select_charset(choice: CharsetChoice, guessed: Charset) -> Charset {
     match choice {
-        // Until I implement functionality to teach auto mode to guess, assume terminals can draw them.
-        CharsetChoice::Auto | CharsetChoice::Unicode => Charset::Unicode,
+        CharsetChoice::Auto => guessed,
+        CharsetChoice::Unicode => Charset::Unicode,
         CharsetChoice::Ascii => Charset::Ascii,
+    }
+}
+
+/// Whether the terminal can probably draw block elements and braille,
+/// from environment variables read through `var`.
+fn guess_charset(windows: bool, var: impl Fn(&str) -> Option<String>) -> Charset {
+    let set = |name: &str| var(name).filter(|value| !value.is_empty());
+
+    if windows {
+        // The classic console sets neither
+        // Windows Terminal, VS Code, and other modern hosts set one of them
+        if set("WT_SESSION").is_some() || set("TERM_PROGRAM").is_some() {
+            Charset::Unicode
+        } else {
+            Charset::Ascii
+        }
+    } else if set("TERM").as_deref() == Some("linux") {
+        // The Linux text console's font has no braille
+        Charset::Ascii
+    } else {
+        match ["LC_ALL", "LC_CTYPE", "LANG"].into_iter().find_map(set) {
+            Some(locale) => {
+                let locale = locale.to_ascii_lowercase();
+                if locale.contains("utf-8") || locale.contains("utf8") {
+                    Charset::Unicode
+                } else {
+                    Charset::Ascii
+                }
+            }
+            // macOS terminals can run without a locale and still draw Unicode
+            None => Charset::Unicode,
+        }
     }
 }
 

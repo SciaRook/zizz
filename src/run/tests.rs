@@ -56,7 +56,55 @@ fn select_mode_precedence() {
 
 #[test]
 fn select_charset_cases() {
-    assert_eq!(select_charset(CharsetChoice::Auto), Charset::Unicode);
-    assert_eq!(select_charset(CharsetChoice::Unicode), Charset::Unicode);
-    assert_eq!(select_charset(CharsetChoice::Ascii), Charset::Ascii);
+    use Charset::{Ascii, Unicode};
+
+    let cases = [
+        (CharsetChoice::Auto, Unicode, Unicode),
+        (CharsetChoice::Auto, Ascii, Ascii),
+        (CharsetChoice::Unicode, Ascii, Unicode),
+        (CharsetChoice::Ascii, Unicode, Ascii),
+    ];
+
+    for (choice, guessed, expected) in cases {
+        assert_eq!(
+            select_charset(choice, guessed),
+            expected,
+            "{choice:?}, guessed {guessed:?}"
+        );
+    }
+}
+
+#[test]
+fn guess_charset_cases() {
+    use Charset::{Ascii, Unicode};
+
+    let cases = [
+        // Windows
+        (true, &[][..], Ascii),
+        (true, &[("WT_SESSION", "1b5e")], Unicode),
+        (true, &[("TERM_PROGRAM", "vscode")], Unicode),
+        (true, &[("TERM_PROGRAM", "")], Ascii),
+        (true, &[("LANG", "en_US.UTF-8")], Ascii),
+        // Unix
+        (false, &[], Unicode),
+        (false, &[("LANG", "en_US.UTF-8")], Unicode),
+        (false, &[("LANG", "de_DE.utf8")], Unicode),
+        (false, &[("LANG", "C")], Ascii),
+        (false, &[("LC_ALL", "C"), ("LANG", "en_US.UTF-8")], Ascii),
+        (false, &[("LC_ALL", ""), ("LANG", "en_US.UTF-8")], Unicode),
+        (false, &[("TERM", "linux"), ("LANG", "en_US.UTF-8")], Ascii),
+    ];
+
+    for (windows, vars, expected) in cases {
+        let var = |name: &str| {
+            vars.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value.to_string())
+        };
+        assert_eq!(
+            guess_charset(windows, var),
+            expected,
+            "windows: {windows}, {vars:?}"
+        );
+    }
 }
