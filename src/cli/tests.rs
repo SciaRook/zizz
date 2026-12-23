@@ -12,63 +12,73 @@ fn parse_valid_commands() {
     use ColorChoice::*;
     use Command::*;
     use DurationError::*;
+    use Format::*;
     use Style::*;
     use Wait::*;
 
+    let look = Look::default();
+    let always = Look {
+        color: Always,
+        ..look
+    };
+    let never = Look {
+        color: Never,
+        ..look
+    };
+    let bar = Look { style: Bar, ..look };
+    let spinner = Look {
+        style: Spinner,
+        ..look
+    };
+    let clock = Look {
+        format: Clock,
+        ..look
+    };
+
     let cases = [
         // Durations
-        (
-            &["zizz", "90"][..],
-            Sleep(For(90 * SECOND), Auto, Countdown),
-        ),
-        (&["zizz", " 90 "], Sleep(For(90 * SECOND), Auto, Countdown)),
-        (&["zizz", "5m"], Sleep(For(5 * MINUTE), Auto, Countdown)),
+        (&["zizz", "90"][..], Sleep(For(90 * SECOND), look)),
+        (&["zizz", " 90 "], Sleep(For(90 * SECOND), look)),
+        (&["zizz", "5m"], Sleep(For(5 * MINUTE), look)),
         (
             &["zizz", "18446744073"],
-            Sleep(For(18446744073 * SECOND), Auto, Countdown),
+            Sleep(For(18446744073 * SECOND), look),
         ),
-        (
-            &["zizz", "1h30m"],
-            Sleep(For(HOUR + 30 * MINUTE), Auto, Countdown),
-        ),
-        (
-            &["zizz", "1.5h"],
-            Sleep(For(HOUR + 30 * MINUTE), Auto, Countdown),
-        ),
+        (&["zizz", "1h30m"], Sleep(For(HOUR + 30 * MINUTE), look)),
+        (&["zizz", "1.5h"], Sleep(For(HOUR + 30 * MINUTE), look)),
         // Clock times
         (
             &["zizz", "14:30"],
-            Sleep(Until(civil::time(14, 30, 0, 0)), Auto, Countdown),
+            Sleep(Until(civil::time(14, 30, 0, 0)), look),
         ),
         (
             &["zizz", " 14:30 "],
-            Sleep(Until(civil::time(14, 30, 0, 0)), Auto, Countdown),
+            Sleep(Until(civil::time(14, 30, 0, 0)), look),
         ),
         // Datetimes
         (
             &["zizz", "2026-12-24T08:00"],
             Sleep(
                 UntilDateTime(civil::date(2026, 12, 24).at(8, 0, 0, 0)),
-                Auto,
-                Countdown,
+                look,
             ),
         ),
         // Color options
         (
             &["zizz", "--color", "auto", "5m"],
-            Sleep(For(5 * MINUTE), Auto, Countdown),
+            Sleep(For(5 * MINUTE), look),
         ),
         (
             &["zizz", "--color=always", "5m"],
-            Sleep(For(5 * MINUTE), Always, Countdown),
+            Sleep(For(5 * MINUTE), always),
         ),
         (
             &["zizz", "5m", "--color", "never"],
-            Sleep(For(5 * MINUTE), Never, Countdown),
+            Sleep(For(5 * MINUTE), never),
         ),
         (
             &["zizz", "--color=ALWAYS", "5m"],
-            Sleep(For(5 * MINUTE), Always, Countdown),
+            Sleep(For(5 * MINUTE), always),
         ),
         // Dry runs
         (&["zizz", "--dry-run", "5m"], DryRun(For(5 * MINUTE))),
@@ -125,11 +135,25 @@ fn parse_valid_commands() {
         (&["zizz", "14:30T"], InvalidDateTime("14:30T".into())),
         (
             &["zizz", "--style", "bar", "5m"],
-            Sleep(For(5 * MINUTE), Auto, Bar),
+            Sleep(For(5 * MINUTE), bar),
         ),
         (
             &["zizz", "--style", "spinner", "5m"],
-            Sleep(For(5 * MINUTE), Auto, Spinner),
+            Sleep(For(5 * MINUTE), spinner),
+        ),
+        (
+            &["zizz", "--format", "clock", "5m"],
+            Sleep(For(5 * MINUTE), clock),
+        ),
+        (
+            &["zizz", "--format=SECONDS", "--style=bar", "5m"],
+            Sleep(
+                For(5 * MINUTE),
+                Look {
+                    format: Seconds,
+                    ..bar
+                },
+            ),
         ),
     ];
 
@@ -159,6 +183,7 @@ fn parse_clap_errors() {
         (&["zizz", "--dry-run", "5m", "6m"], UnknownArgument),
         (&["zizz", "-d", "5m"], UnknownArgument),
         (&["zizz", "--style=wobble", "5m"], InvalidValue),
+        (&["zizz", "--format=minutes", "5m"], InvalidValue),
     ];
 
     for (args, expected_kind) in cases {
@@ -167,5 +192,18 @@ fn parse_clap_errors() {
             expected_kind,
             "args: {args:?}"
         );
+    }
+}
+
+#[test]
+fn format_converts_to_time_format() {
+    let cases = [
+        (Format::Human, TimeFormat::Human),
+        (Format::Clock, TimeFormat::Clock),
+        (Format::Seconds, TimeFormat::Seconds),
+    ];
+
+    for (format, expected) in cases {
+        assert_eq!(TimeFormat::from(format), expected);
     }
 }

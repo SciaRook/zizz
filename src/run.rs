@@ -24,7 +24,7 @@ pub fn execute(cmd: Command) -> ExitCode {
             println!("{}", describe(&wait));
             ExitCode::SUCCESS
         }
-        Command::Sleep(wait, color, style) => {
+        Command::Sleep(wait, look) => {
             let terminal = io::stderr().is_terminal();
             let vt = if terminal {
                 enable_virtual_terminal()
@@ -32,9 +32,12 @@ pub fn execute(cmd: Command) -> ExitCode {
                 None
             };
             let mut output: Box<dyn Output> = if terminal {
-                let countdown =
-                    Countdown::new(io::stderr(), select_mode(color, vt.is_some(), no_color()));
-                match style {
+                let countdown = Countdown::new(
+                    io::stderr(),
+                    select_mode(look.color, vt.is_some(), no_color()),
+                )
+                .with_format(look.format.into());
+                match look.style {
                     Style::Countdown => Box::new(countdown),
                     Style::Bar => {
                         let countdown = countdown.with_bar(BAR_WIDTH);

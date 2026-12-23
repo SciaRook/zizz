@@ -2,19 +2,7 @@
 
 use clap::{Parser, ValueEnum};
 use jiff::civil;
-use zizz::{DurationError, parse_clock_time, parse_date_time, parse_duration};
-
-/// Controls when terminal styling (bold/dim) is emitted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
-pub enum ColorChoice {
-    /// Emit styling if stderr is a terminal and `NO_COLOR` is not set.
-    #[default]
-    Auto,
-    /// Always emit styling, overriding `NO_COLOR`.
-    Always,
-    /// Never emit styling.
-    Never,
-}
+use zizz::{DurationError, TimeFormat, parse_clock_time, parse_date_time, parse_duration};
 
 #[derive(Debug, PartialEq)]
 pub enum Wait {
@@ -29,22 +17,66 @@ pub enum Wait {
 #[derive(Debug, PartialEq)]
 pub enum Command {
     DryRun(Wait),
-    Sleep(Wait, ColorChoice, Style),
+    Sleep(Wait, Look),
     InvalidDuration(String, DurationError),
     InvalidClockTime(String),
     InvalidDateTime(String),
 }
 
+/// How zizz draws while it sleeps, from the flags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Look {
+    pub color: ColorChoice,
+    pub style: Style,
+    pub format: Format,
+}
+
+/// Controls when terminal styling (bold/dim) is emitted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum ColorChoice {
+    /// Emit styling if stderr is a terminal and `NO_COLOR` is not set.
+    #[default]
+    Auto,
+    /// Always emit styling, overriding `NO_COLOR`.
+    Always,
+    /// Never emit styling.
+    Never,
+}
+
 /// What zizz draws while it sleeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
 pub enum Style {
-    /// The seconds left, such as `42s left`.
+    /// The time left, such as `1m 30s left`.
     #[default]
     Countdown,
-    /// A progress bar, then the seconds left.
+    /// A progress bar, then the time left.
     Bar,
-    /// A spinner, then the seconds left.
+    /// A spinner, then the time left.
     Spinner,
+}
+
+/// How zizz writes the time left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum Format {
+    /// Hours, minutes and seconds, such as `1m 30s left`.
+    #[default]
+    Human,
+    /// Like a clock, such as `1:30 left`.
+    Clock,
+    /// Seconds only, such as `90s left`.
+    Seconds,
+}
+
+// The library's time format stays free of clap. This is the one place
+// the two meet.
+impl From<Format> for TimeFormat {
+    fn from(format: Format) -> Self {
+        match format {
+            Format::Human => TimeFormat::Human,
+            Format::Clock => TimeFormat::Clock,
+            Format::Seconds => TimeFormat::Seconds,
+        }
+    }
 }
 
 /// Sleep for a duration, until a clock time, or until a date-time
@@ -67,17 +99,28 @@ struct Cli {
     #[arg(long, value_enum, default_value_t = Style::Countdown, ignore_case = true)]
     style: Style,
 
+    /// How to write the time left.
+    #[arg(long, value_enum, default_value_t = Format::Human, ignore_case = true)]
+    format: Format,
+
     /// A duration, a clock time, or a date-time.
     wait: String,
 }
 
 /// Decides what zizz should do with its arguments.
 pub fn parse(args: &[String]) -> Result<Command, clap::Error> {
-    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run, cli.color, cli.style))
+    Cli::try_parse_from(args).map(|cli| {
+        let look = Look {
+            color: cli.color,
+            style: cli.style,
+            format: cli.format,
+        };
+        wait_command(&cli.wait, cli.dry_run, look)
+    })
 }
 
 /// The command for what to wait for.
-fn wait_command(arg: &str, dry_run: bool, color: ColorChoice, style: Style) -> Command {
+fn wait_command(arg: &str, dry_run: bool, look: Look) -> Command {
     let parsed = if arg.contains(['T', 't']) && (arg.contains('-') || arg.contains(':')) {
         parse_date_time_wait(arg)
     } else if arg.contains(':') {
@@ -88,7 +131,7 @@ fn wait_command(arg: &str, dry_run: bool, color: ColorChoice, style: Style) -> C
 
     match parsed {
         Ok(wait) if dry_run => Command::DryRun(wait),
-        Ok(wait) => Command::Sleep(wait, color, style),
+        Ok(wait) => Command::Sleep(wait, look),
         Err(err) => err,
     }
 }
