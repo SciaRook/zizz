@@ -13,7 +13,39 @@
 
 A sleep command you can watch.
 
-`zizz` is a CLI tool meant to work like `sleep`. You can configure a countdown in different formats and choose from a variety of animations. It's a standalone CLI and does not act as a drop-in replacement for GNU `sleep`.
+`zizz` is a CLI tool meant to work like `sleep`. You can configure a countdown in different formats and choose from a variety of animations. It has its own interface and is not a drop-in replacement for GNU `sleep`.
+
+## Install
+
+```sh
+cargo install zizz
+```
+
+## Usage
+
+```sh
+zizz 90                 # 90 seconds
+zizz 1h30m              # or 1.5h
+zizz 14:30              # until the next 14:30
+zizz 2026-12-24T08:00   # until a date and time
+zizz --style bar 5m     # a progress bar
+zizz --style spinner 5m # a spinner
+zizz -q 5m              # draw nothing. similar behaviour to sleep
+zizz -n 14:30           # print how long zizz would wait for, without sleeping
+```
+
+zizz draws all its outputs on stderr, and only when stderr is a terminal. stdout stays free and pipes and logs stay clean.
+
+Use `zizz --help` to list all available options.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0     | Waiting finished        |
+| 1      | Waiting cannot happen: The time has passed or is too far into the future                        |
+| 2       | The input can't be parsed                                                                                                |
+
 
 ## Status
 
@@ -21,12 +53,14 @@ Early development.
 
 ## Planned
 
-- [ ] Configurable animations and themes
+- [ ] Countdown formats, a progress bar and a spinner
+- [ ] Themes and custom animations
 - [x] Silent and pipe-safe when stderr is not a terminal
-- [ ] Linux, macOS, Windows cmd, PowerShell and Windows Terminal support, with an ASCII fallback included
+- [x] Linux, macOS, Windows cmd, PowerShell and Windows Terminal support, with an ASCII fallback included
 - [ ] Configuration via a config file, env vars, and flags
 - [ ] Terminal restored on Ctrl+C, SIGTERM or panic
-- [ ] Distribution on crates.io
+- [x] Distribution on crates.io
+- [ ] Prebuilt binaries and packages (Scoop, Winget, Homebrew, AUR, Nix, deb, rpm)
 
 ## License
 
