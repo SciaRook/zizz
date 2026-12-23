@@ -42,6 +42,7 @@ pub struct Look {
     #[arg(long, value_enum, default_value_t, ignore_case = true)]
     pub charset: CharsetChoice,
 
+    /// Draw nothing while sleeping, similar behaviour to `sleep`.
     #[arg(short, long)]
     pub quiet: bool,
 }
