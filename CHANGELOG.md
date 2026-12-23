@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- Library API:
+  - `VirtualTerminal` can be named from outside the crate, as `zizz:VirtualTerminal`. In 0.2.0, `enable_virtual_terminal` returned it but it wasn't exported.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
@@ -33,5 +37,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Output a countdown on stderr when it's a terminal, print nothing when it isn't.
 - `-n`, `--dry-run` flags print how long zizz will wait for without actually waiting.
 
+[Unreleased]: https://github.com/SciaRook/zizz/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/SciaRook/zizz/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SciaRook/zizz/releases/tag/v0.1.0

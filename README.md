@@ -53,7 +53,7 @@ Early development.
 
 ## Planned
 
-- [ ] Countdown formats, a progress bar and a spinner
+- [x] Countdown formats, a progress bar and a spinner
 - [ ] Themes and custom animations
 - [x] Silent and pipe-safe when stderr is not a terminal
 - [x] Linux, macOS, Windows cmd, PowerShell and Windows Terminal support, with an ASCII fallback included
