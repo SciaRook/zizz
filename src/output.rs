@@ -354,7 +354,10 @@ fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
 fn ascii_bar(elapsed: Duration, total: Duration, width: usize) -> String {
     // At most `width`, these fit back in a `usize`
     let full = filled_steps(elapsed, total, width as u128) as usize;
-    "#".repeat(full) + &".".repeat(width - full)
+    let mut bar = String::with_capacity(width);
+    bar.extend(std::iter::repeat_n('#', full));
+    bar.extend(std::iter::repeat_n('.', width - full));
+    bar
 }
 
 /// How many of `steps` are filled once `elapsed` of `total` has passed.
