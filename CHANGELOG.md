@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to zizz are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-23
+
+### Added
+- `--style bar`: draws a progress bar that fills smoothly and fits the terminal window space.
+- `--style spinner`: draws a spinner next to the timer.
+- `--format human|clock|seconds`: changes how the timer is formatted.
+- `--color auto|always|never`: determines whether the timer text is coloured in bold and dim styles on terminals that support it. `NO_COLOR` turns this off.
+- `--charset auto|unicode|ascii`: draws an ASCII or Unicode bar and spinner, can be set for fonts with / without block or braille characters. `auto` guesses from the terminal environment.
+- `-q`, `--quiet`: sleep without drawing anything.
+
+### Changed
+- The time left reads `1m 30s left` instead of `90s left`.
+- Seconds change on time: frames are counted back from the end of the wait.
+- The countdown line is erased with an escape sequence where the terminal supports it. On Windows, zizz switches this on for the console and switches it back when done.
+- Nothing is drawn when `TERM=dumb`.
+- Library API:
+  - `Countdown::new` takes a `Mode` as its second argument.
+  - `Output` has a `start` method, with a default body.
+  - New: `Mode`, `Charset`, `TimeFormat`, `VirtualTerminal`, the `Countdown` builder methods, `enable_virtual_terminal`, `no_color`, and `terminal_width`.
+
+## [0.1.0] - 2026-12-08
+
+### Added
+- Sleep for a duration (`90`, `5m`, `1h30m`, `1.5h`), until a clock time (`14:30`), or until a date-time (`2026-12-24T08:00`).
+- Output a countdown on stderr when it's a terminal, print nothing when it isn't.
+- `-n`, `--dry-run` flags print how long zizz will wait for without actually waiting.
+
+[0.2.0]: https://github.com/SciaRook/zizz/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/SciaRook/zizz/releases/tag/v0.1.0
