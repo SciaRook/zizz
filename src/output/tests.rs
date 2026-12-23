@@ -256,6 +256,8 @@ fn fit_bar_cases() {
             "{columns} columns, {total:?}"
         );
     }
+
+    assert_eq!(fit_bar(30, s(3_600), TimeFormat::Human), Some(13));
 }
 
 #[test]
@@ -375,4 +377,13 @@ fn styled_human_text_bolds_the_whole_time() {
         drawn(&countdown),
         "\r\u{1b}[1m1m 30s\u{1b}[22m\u{1b}[2m left\u{1b}[22m\u{1b}[K"
     );
+}
+
+#[test]
+fn countdown_with_format_writes_that_format() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi).with_format(TimeFormat::Clock);
+
+    countdown.tick(Duration::from_secs(90));
+
+    assert_eq!(drawn(&countdown), "\r1:30 left\x1b[K");
 }

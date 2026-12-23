@@ -101,6 +101,12 @@ impl<W: Write> Countdown<W> {
         self
     }
 
+    /// Formats the remaining time using `format`.
+    pub fn with_format(mut self, format: TimeFormat) -> Self {
+        self.format = format;
+        self
+    }
+
     /// Sizes the bar, once the whole wait is known, to fill `columns`.
     pub fn fit_to(mut self, columns: usize) -> Self {
         self.columns = Some(columns);
