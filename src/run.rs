@@ -5,11 +5,11 @@ use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 use zizz::{
-    Countdown, Mode, Output, Silent, enable_virtual_terminal, no_color, sleep_until,
+    Charset, Countdown, Mode, Output, Silent, enable_virtual_terminal, no_color, sleep_until,
     terminal_width, until_clock_time, until_date_time,
 };
 
-use crate::cli::{ColorChoice, Command, Style, Wait};
+use crate::cli::{CharsetChoice, ColorChoice, Command, Style, Wait};
 
 /// Target interval between countdown frame updates while sleeping.
 const FRAME: Duration = Duration::from_millis(50);
@@ -36,7 +36,8 @@ pub fn execute(cmd: Command) -> ExitCode {
                     io::stderr(),
                     select_mode(look.color, vt.is_some(), no_color()),
                 )
-                .with_format(look.format.into());
+                .with_format(look.format.into())
+                .with_charset(select_charset(look.charset));
                 match look.style {
                     Style::Countdown => Box::new(countdown),
                     Style::Bar => {
@@ -138,6 +139,15 @@ fn select_mode(color: ColorChoice, escapes: bool, no_color: bool) -> Mode {
                 Mode::Styled
             }
         }
+    }
+}
+
+/// The characters to draw with, from `--charset`.
+fn select_charset(choice: CharsetChoice) -> Charset {
+    match choice {
+        // Until I implement functionality to teach auto mode to guess, assume terminals can draw them.
+        CharsetChoice::Auto | CharsetChoice::Unicode => Charset::Unicode,
+        CharsetChoice::Ascii => Charset::Ascii,
     }
 }
 

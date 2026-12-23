@@ -53,3 +53,10 @@ fn select_mode_precedence() {
         );
     }
 }
+
+#[test]
+fn select_charset_cases() {
+    assert_eq!(select_charset(CharsetChoice::Auto), Charset::Unicode);
+    assert_eq!(select_charset(CharsetChoice::Unicode), Charset::Unicode);
+    assert_eq!(select_charset(CharsetChoice::Ascii), Charset::Ascii);
+}

@@ -37,6 +37,10 @@ pub struct Look {
     /// How to write the time left.
     #[arg(long, value_enum, default_value_t = Format::Human, ignore_case = true)]
     pub format: Format,
+
+    /// Which characters to draw the bar and spinner with.
+    #[arg(long, value_enum, default_value_t, ignore_case = true)]
+    pub charset: CharsetChoice,
 }
 
 /// Controls when terminal styling (bold/dim) is emitted.
@@ -73,6 +77,18 @@ pub enum Format {
     Clock,
     /// Seconds only, such as `90s left`.
     Seconds,
+}
+
+/// Which characters zizz may draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CharsetChoice {
+    /// Pick for this terminal.
+    #[default]
+    Auto,
+    /// Block elements for the bar, braille for the spinner.
+    Unicode,
+    /// Only ASCII, for fonts without special characters.
+    Ascii,
 }
 
 // The library's time format stays free of clap. This is the one place

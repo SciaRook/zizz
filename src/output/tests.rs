@@ -210,6 +210,30 @@ fn bar_cases() {
 }
 
 #[test]
+fn ascii_bar_cases() {
+    let s = Duration::from_secs;
+    let ms = Duration::from_millis;
+
+    let cases = [
+        (s(0), s(4), 4, "...."),
+        (ms(999), s(4), 4, "...."),
+        (s(1), s(4), 4, "#..."),
+        (ms(3_999), s(4), 4, "###."),
+        (s(4), s(4), 4, "####"),
+        (s(5), s(4), 4, "####"),
+        (s(0), s(0), 4, "####"),
+    ];
+
+    for (elapsed, total, width, expected) in cases {
+        assert_eq!(
+            ascii_bar(elapsed, total, width),
+            expected,
+            "{elapsed:?} of {total:?}"
+        );
+    }
+}
+
+#[test]
 fn ansi_countdown_with_bar_draws_bar_then_text() {
     let mut countdown = Countdown::new(Vec::new(), Mode::Ansi).with_bar(4);
 
@@ -228,6 +252,24 @@ fn spaces_countdown_with_bar_draws_bar_then_text() {
     countdown.finish();
 
     assert_eq!(drawn(&countdown), "\r█    3s left\r            \r");
+}
+
+#[test]
+fn ascii_countdown_draws_ascii_bar_and_spinner() {
+    let mut bar = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_bar(4)
+        .with_charset(Charset::Ascii);
+    bar.start(Duration::from_secs(4));
+    bar.tick(Duration::from_secs(3));
+    assert_eq!(drawn(&bar), "\r#... 3s left\x1b[K");
+
+    let mut spinner = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_spinner()
+        .with_charset(Charset::Ascii);
+    spinner.start(Duration::from_secs(4));
+    spinner.tick(Duration::from_secs(4));
+    spinner.tick(Duration::from_millis(3_920));
+    assert_eq!(drawn(&spinner), "\r| 4s left\x1b[K\r/ 4s left\x1b[K");
 }
 
 #[test]

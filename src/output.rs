@@ -38,6 +38,16 @@ pub enum Mode {
     Spaces,
 }
 
+/// Which characters [`Countdown`] may draw.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Charset {
+    /// Block elements for the bar, braille for the spinner.
+    #[default]
+    Unicode,
+    /// Only ASCII, for fonts without those characters.
+    Ascii,
+}
+
 /// What [`Countdown`] draws in front of the countdown text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Decoration {
@@ -73,6 +83,7 @@ pub struct Countdown<W> {
     /// Terminal columns to fit the bar into, from [`Countdown::fit_to`].
     columns: Option<usize>,
     format: TimeFormat,
+    charset: Charset,
 }
 
 impl<W: Write> Countdown<W> {
@@ -86,6 +97,7 @@ impl<W: Write> Countdown<W> {
             total: None,
             columns: None,
             format: TimeFormat::default(),
+            charset: Charset::default(),
         }
     }
 
@@ -104,6 +116,12 @@ impl<W: Write> Countdown<W> {
     /// Formats the remaining time using `format`.
     pub fn with_format(mut self, format: TimeFormat) -> Self {
         self.format = format;
+        self
+    }
+
+    /// Draws only characters from `charset`.
+    pub fn with_charset(mut self, charset: Charset) -> Self {
+        self.charset = charset;
         self
     }
 
@@ -138,8 +156,19 @@ impl<W: Write> Output for Countdown<W> {
         let text = countdown_text(remaining, self.format);
         let prefix = match self.decoration {
             Decoration::Plain => String::new(),
-            Decoration::Bar(width) => bar(elapsed, total, width) + " ",
-            Decoration::Spinner => format!("{} ", spinner_frame(elapsed, &SPINNER)),
+            Decoration::Bar(width) => match self.charset {
+                Charset::Unicode => bar(elapsed, total, width) + " ",
+                Charset::Ascii => ascii_bar(elapsed, total, width) + " ",
+            },
+            Decoration::Spinner => {
+                // Arrays of different lengths are different types
+                // As slices they are one
+                let frames: &[char] = match self.charset {
+                    Charset::Unicode => &SPINNER,
+                    Charset::Ascii => &ASCII_SPINNER,
+                };
+                format!("{} ", spinner_frame(elapsed, frames))
+            }
         };
         let output_text = format!("{prefix}{text}");
 
@@ -264,7 +293,7 @@ fn countdown_text(remaining: Duration, format: TimeFormat) -> String {
     }
 }
 
-/// `text` with everything before its last word bold and the last word dim.
+/// `text` with its last word dim and the rest bold.
 fn emphasise(text: &str) -> String {
     match text.rsplit_once(' ') {
         Some((first_text, second_text)) => {
@@ -303,7 +332,7 @@ const EIGHTHS: [char; 8] = [
 fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
     let filled = filled_steps(elapsed, total, width as u128 * 8);
 
-    // `filled` is at most `width * 8`, these fit back in a `usize`.
+    // `filled` is at most `width * 8`, these fit back in a `usize`
     let full = (filled / 8) as usize;
     let partial = (filled % 8) as usize;
 
@@ -318,6 +347,14 @@ fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
         }
     }
     bar
+}
+
+/// A bar `width` cells wide in ASCII: `#` for whole cells passed, `.` for
+/// the rest.
+fn ascii_bar(elapsed: Duration, total: Duration, width: usize) -> String {
+    // At most `width`, these fit back in a `usize`
+    let full = filled_steps(elapsed, total, width as u128) as usize;
+    "#".repeat(full) + &".".repeat(width - full)
 }
 
 /// How many of `steps` are filled once `elapsed` of `total` has passed.
@@ -346,7 +383,6 @@ fn fit_bar(columns: usize, total: Duration, format: TimeFormat) -> Option<usize>
 const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// One turn of the spinner in plain ASCII, for fonts without braille.
-#[expect(dead_code, reason = "ASCII fallback uses it")]
 const ASCII_SPINNER: [char; 4] = ['|', '/', '-', '\\'];
 
 /// How long each spinner character stays on screen.

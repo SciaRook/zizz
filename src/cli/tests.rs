@@ -34,6 +34,10 @@ fn parse_valid_commands() {
         format: Clock,
         ..look
     };
+    let ascii = Look {
+        charset: CharsetChoice::Ascii,
+        ..look
+    };
 
     let cases = [
         // Durations
@@ -155,6 +159,10 @@ fn parse_valid_commands() {
                 },
             ),
         ),
+        (
+            &["zizz", "--charset=ascii", "5m"],
+            Sleep(For(5 * MINUTE), ascii),
+        ),
     ];
 
     for (args, expected) in cases {
@@ -184,6 +192,7 @@ fn parse_clap_errors() {
         (&["zizz", "-d", "5m"], UnknownArgument),
         (&["zizz", "--style=wobble", "5m"], InvalidValue),
         (&["zizz", "--format=minutes", "5m"], InvalidValue),
+        (&["zizz", "--charset=utf8", "5m"], InvalidValue),
     ];
 
     for (args, expected_kind) in cases {
