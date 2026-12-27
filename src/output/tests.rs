@@ -136,6 +136,40 @@ fn ansi_countdown_erases_with_escape() {
 }
 
 #[test]
+fn ansi_countdown_hides_the_cursor_until_finish() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi);
+
+    countdown.start(Duration::from_secs(4));
+    countdown.tick(Duration::from_secs(3));
+    countdown.finish();
+
+    assert_eq!(
+        drawn(&countdown),
+        "\x1b[?25l\r3s left\x1b[K\r\x1b[K\x1b[?25h"
+    );
+}
+
+#[test]
+fn deadline_already_passed_still_shows_the_cursor() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi);
+
+    countdown.start(Duration::ZERO);
+    countdown.finish();
+
+    assert_eq!(drawn(&countdown), "\x1b[?25l\x1b[?25h");
+}
+
+#[test]
+fn without_start_the_cursor_is_left_alone() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi);
+
+    countdown.tick(Duration::from_secs(3));
+    countdown.finish();
+
+    assert_eq!(drawn(&countdown), "\r3s left\x1b[K\r\x1b[K");
+}
+
+#[test]
 fn countdown_without_ticks_draws_nothing() {
     let mut countdown = Countdown::new(Vec::new(), Mode::Spaces);
 
@@ -240,7 +274,7 @@ fn ansi_countdown_with_bar_draws_bar_then_text() {
     countdown.start(Duration::from_secs(4));
     countdown.tick(Duration::from_secs(3));
 
-    assert_eq!(drawn(&countdown), "\r█    3s left\x1b[K");
+    assert_eq!(drawn(&countdown), "\x1b[?25l\r█    3s left\x1b[K");
 }
 
 #[test]
@@ -261,7 +295,7 @@ fn ascii_countdown_draws_ascii_bar_and_spinner() {
         .with_charset(Charset::Ascii);
     bar.start(Duration::from_secs(4));
     bar.tick(Duration::from_secs(3));
-    assert_eq!(drawn(&bar), "\r#... 3s left\x1b[K");
+    assert_eq!(drawn(&bar), "\x1b[?25l\r#... 3s left\x1b[K");
 
     let mut spinner = Countdown::new(Vec::new(), Mode::Ansi)
         .with_spinner()
@@ -269,7 +303,10 @@ fn ascii_countdown_draws_ascii_bar_and_spinner() {
     spinner.start(Duration::from_secs(4));
     spinner.tick(Duration::from_secs(4));
     spinner.tick(Duration::from_millis(3_920));
-    assert_eq!(drawn(&spinner), "\r| 4s left\x1b[K\r/ 4s left\x1b[K");
+    assert_eq!(
+        drawn(&spinner),
+        "\x1b[?25l\r| 4s left\x1b[K\r/ 4s left\x1b[K"
+    );
 }
 
 #[test]
@@ -311,7 +348,7 @@ fn countdown_fits_the_bar_to_the_columns() {
     countdown.start(Duration::from_secs(4));
     countdown.tick(Duration::from_secs(3));
 
-    assert_eq!(drawn(&countdown), "\r▊   3s left\x1b[K");
+    assert_eq!(drawn(&countdown), "\x1b[?25l\r▊   3s left\x1b[K");
 }
 
 #[test]
@@ -323,7 +360,7 @@ fn too_narrow_for_a_bar_draws_only_text() {
     countdown.start(Duration::from_secs(4));
     countdown.tick(Duration::from_secs(3));
 
-    assert_eq!(drawn(&countdown), "\r3s left\x1b[K");
+    assert_eq!(drawn(&countdown), "\x1b[?25l\r3s left\x1b[K");
 }
 
 #[test]
@@ -354,7 +391,10 @@ fn countdown_with_spinner_turns_with_time() {
     countdown.tick(Duration::from_millis(3_950));
     countdown.tick(Duration::from_millis(3_920));
 
-    assert_eq!(drawn(&countdown), "\r⠋ 4s left\x1b[K\r⠙ 4s left\x1b[K");
+    assert_eq!(
+        drawn(&countdown),
+        "\x1b[?25l\r⠋ 4s left\x1b[K\r⠙ 4s left\x1b[K"
+    );
 }
 
 #[test]

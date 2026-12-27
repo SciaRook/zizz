@@ -13,6 +13,10 @@ const DIM: &str = "\x1b[2m";
 const NORMAL_INTENSITY: &str = "\x1b[22m";
 /// ANSI escape sequence (EL0) that clears from the cursor to the end of the current line.
 const ERASE_TO_END: &str = "\x1b[K";
+/// ANSI escape sequence (DECTCEM) that hides the terminal cursor.
+const HIDE_CURSOR: &str = "\x1b[?25l";
+/// ANSI escape sequence (DECTCEM) that shows the terminal cursor.
+const SHOW_CURSOR: &str = "\x1b[?25h";
 /// Maximum cells in a fitted progress bar so ultrawide terminals remain readable.
 const MAX_BAR_WIDTH: usize = 50;
 
@@ -74,6 +78,9 @@ pub trait Output {
 ///
 /// Updates are overwritten on a single terminal line and the line is
 /// cleared when [`Output::finish`] is called.
+///
+/// When escapes work, the cursor
+/// is hidden from [`Output::start`] until [`Output::finish`]. Always call `finish`.
 pub struct Countdown<W> {
     shown: String,
     out: W,
@@ -85,6 +92,7 @@ pub struct Countdown<W> {
     columns: Option<usize>,
     format: TimeFormat,
     charset: Charset,
+    cursor_hidden: bool,
 }
 
 impl<W: Write> Countdown<W> {
@@ -99,6 +107,7 @@ impl<W: Write> Countdown<W> {
             columns: None,
             format: TimeFormat::default(),
             charset: Charset::default(),
+            cursor_hidden: false,
         }
     }
 
@@ -148,6 +157,12 @@ impl<W: Write> Output for Countdown<W> {
         self.total = None;
 
         self.ensure_started(total);
+
+        if self.mode != Mode::Spaces && !self.cursor_hidden {
+            let _ = write!(self.out, "{HIDE_CURSOR}");
+            let _ = self.out.flush();
+            self.cursor_hidden = true;
+        }
     }
 
     fn tick(&mut self, remaining: Duration) {
@@ -207,6 +222,12 @@ impl<W: Write> Output for Countdown<W> {
             };
             let _ = self.out.flush();
             self.shown.clear();
+        }
+
+        if self.cursor_hidden {
+            let _ = write!(self.out, "{SHOW_CURSOR}");
+            let _ = self.out.flush();
+            self.cursor_hidden = false;
         }
     }
 }
