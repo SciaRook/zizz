@@ -429,3 +429,40 @@ fn countdown_with_format_writes_that_format() {
 
     assert_eq!(drawn(&countdown), "\r1:30 left\x1b[K");
 }
+
+#[test]
+fn stop_message_ends_the_sleep_early() {
+    let (sender, stop) = mpsc::channel();
+    sender.send(()).unwrap();
+    let mut recorder = Recorder::default();
+
+    let wake = sleep_until_or_stop(
+        Instant::now() + Duration::from_secs(10),
+        Duration::from_millis(50),
+        &mut recorder,
+        &stop,
+    );
+
+    assert_eq!(wake, Wake::Stopped);
+    assert!(recorder.finished);
+}
+
+#[test]
+fn no_sender_left_still_sleeps_frame_by_frame() {
+    let (sender, stop) = mpsc::channel::<()>();
+    drop(sender);
+    let mut recorder = Recorder::default();
+    let wait = Duration::from_millis(200);
+    let start = Instant::now();
+
+    let wake = sleep_until_or_stop(
+        start + wait,
+        Duration::from_millis(50),
+        &mut recorder,
+        &stop,
+    );
+
+    assert_eq!(wake, Wake::Deadline);
+    assert!(start.elapsed() >= wait);
+    assert!(recorder.ticks.len() < 20, "{} ticks", recorder.ticks.len());
+}

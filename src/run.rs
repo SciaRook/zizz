@@ -4,10 +4,11 @@ use jiff::ZonedDateTime;
 use std::env;
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
+use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 use zizz::{
-    Charset, Countdown, Mode, Output, Silent, enable_virtual_terminal, no_color, sleep_until,
-    terminal_width, until_clock_time, until_date_time,
+    Charset, Countdown, Mode, Output, Silent, Wake, enable_virtual_terminal, no_color,
+    sleep_until_or_stop, terminal_width, until_clock_time, until_date_time,
 };
 
 use crate::cli::{CharsetChoice, ColorChoice, Command, Style, Wait};
@@ -18,6 +19,9 @@ const FRAME: Duration = Duration::from_millis(50);
 /// Cells in the progress bar when the terminal doesn't say how wide it is.
 const BAR_WIDTH: usize = 20;
 
+/// Exit code sent after Ctrl-C (or SIGTERM/SIGHUP): 128 + SIGINT's number, 2.
+const INTERRUPTED: u8 = 130;
+
 /// Executes a parsed [`Command`] and returns the corresponding process [`ExitCode`].
 pub fn execute(cmd: Command) -> ExitCode {
     match cmd {
@@ -26,6 +30,12 @@ pub fn execute(cmd: Command) -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Sleep(wait, look) => {
+            let (sender, stop) = mpsc::channel();
+            // If this fails, Ctrl-C still ends zizz, only without cleaning up.
+            let _ = ctrlc::set_handler(move || {
+                let _ = sender.send(());
+            });
+
             let draw = should_draw(
                 io::stderr().is_terminal(),
                 look.quiet,
@@ -62,15 +72,9 @@ pub fn execute(cmd: Command) -> ExitCode {
             };
 
             match wait {
-                Wait::For(nanos) => {
-                    sleep_for(Duration::from_nanos(nanos), output.as_mut());
-                    ExitCode::SUCCESS
-                }
+                Wait::For(nanos) => sleep_for(Duration::from_nanos(nanos), output.as_mut(), &stop),
                 Wait::Until(time) => match until_clock_time(&ZonedDateTime::now(), time) {
-                    Ok(wait) => {
-                        sleep_for(wait, output.as_mut());
-                        ExitCode::SUCCESS
-                    }
+                    Ok(wait) => sleep_for(wait, output.as_mut(), &stop),
                     Err(error) => {
                         eprintln!("zizz: {error}");
                         ExitCode::FAILURE
@@ -78,10 +82,7 @@ pub fn execute(cmd: Command) -> ExitCode {
                 },
                 Wait::UntilDateTime(date_time) => {
                     match until_date_time(&ZonedDateTime::now(), date_time) {
-                        Ok(Some(wait)) => {
-                            sleep_for(wait, output.as_mut());
-                            ExitCode::SUCCESS
-                        }
+                        Ok(Some(wait)) => sleep_for(wait, output.as_mut(), &stop),
                         Ok(None) => {
                             eprintln!("zizz: {date_time} has already passed");
                             ExitCode::FAILURE
@@ -112,8 +113,11 @@ pub fn execute(cmd: Command) -> ExitCode {
     }
 }
 
-fn sleep_for(wait: Duration, output: &mut dyn Output) {
-    sleep_until(Instant::now() + wait, FRAME, output);
+fn sleep_for(wait: Duration, output: &mut dyn Output, stop: &Receiver<()>) -> ExitCode {
+    match sleep_until_or_stop(Instant::now() + wait, FRAME, output, stop) {
+        Wake::Deadline => ExitCode::SUCCESS,
+        Wake::Stopped => ExitCode::from(INTERRUPTED),
+    }
 }
 
 /// The line zizz prints for a dry-run [`Wait`].

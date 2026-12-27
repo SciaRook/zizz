@@ -1,6 +1,7 @@
 //! Sleep loop execution and terminal countdown progress rendering.
 
 use std::io::Write;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -245,6 +246,28 @@ impl Output for Silent {
 /// sleep_until(Instant::now(), Duration::from_millis(50), &mut Silent);
 /// ```
 pub fn sleep_until(deadline: Instant, frame: Duration, output: &mut dyn Output) {
+    let (_sender, stop) = mpsc::channel();
+    sleep_until_or_stop(deadline, frame, output, &stop);
+}
+
+/// Why [`sleep_until_or_stop`] returned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wake {
+    /// The deadline was reached.
+    Deadline,
+    /// A message arrived on the stop channel first.
+    Stopped,
+}
+
+/// Like [`sleep_until`], but returns early when a message arrives on `stop`.
+///
+/// `output` is finished either way, the countdown line is erased.
+pub fn sleep_until_or_stop(
+    deadline: Instant,
+    frame: Duration,
+    output: &mut dyn Output,
+    stop: &Receiver<()>,
+) -> Wake {
     output.start(deadline.saturating_duration_since(Instant::now()));
 
     loop {
@@ -252,7 +275,7 @@ pub fn sleep_until(deadline: Instant, frame: Duration, output: &mut dyn Output) 
 
         if remaining_time.is_zero() {
             output.finish();
-            return;
+            return Wake::Deadline;
         }
 
         output.tick(remaining_time);
@@ -260,10 +283,19 @@ pub fn sleep_until(deadline: Instant, frame: Duration, output: &mut dyn Output) 
         let remaining_time = deadline.saturating_duration_since(Instant::now());
         if remaining_time.is_zero() {
             output.finish();
-            return;
+            return Wake::Deadline;
         }
 
-        thread::sleep(until_next_frame(remaining_time, frame));
+        let next = until_next_frame(remaining_time, frame);
+        match stop.recv_timeout(next) {
+            Ok(()) => {
+                output.finish();
+                return Wake::Stopped;
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            // Every sender is gone, meaning no stop can arrive: sleep instead of spinning.
+            Err(RecvTimeoutError::Disconnected) => thread::sleep(next),
+        }
     }
 }
 

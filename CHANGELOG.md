@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Library API: `sleep_until_or_stop` and `Wake`. This function is a sleep that a message on a channel can end early.
+
+### Changed
+- Ctrl-C (and SIGTERM or SIGHUP on Unix) erases the countdown line, restores the console, and exits with code 130.
+
 ### Fixed
 - Library API:
   - `VirtualTerminal` can be named from outside the crate, as `zizz::VirtualTerminal`. In 0.2.0, `enable_virtual_terminal` returned it but it wasn't exported.
