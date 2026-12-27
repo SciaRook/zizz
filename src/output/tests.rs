@@ -1,4 +1,5 @@
 use super::*;
+use std::cell::Cell;
 
 #[derive(Default)]
 struct Recorder {
@@ -505,4 +506,54 @@ fn no_sender_left_still_sleeps_frame_by_frame() {
     assert_eq!(wake, Wake::Deadline);
     assert!(start.elapsed() >= wait);
     assert!(recorder.ticks.len() < 20, "{} ticks", recorder.ticks.len());
+}
+
+thread_local! {
+    static WIDTH: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+fn fake_width() -> Option<usize> {
+    WIDTH.get()
+}
+
+#[test]
+fn narrower_terminal_clears_the_rows_the_last_frame_wrapped_into() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi).track_width(fake_width);
+
+    WIDTH.set(Some(20));
+    countdown.tick(Duration::from_secs(10));
+    WIDTH.set(Some(4));
+    countdown.tick(Duration::from_secs(9));
+    countdown.tick(Duration::from_secs(8));
+    countdown.finish();
+
+    assert_eq!(
+        drawn(&countdown),
+        "\r10s left\x1b[K\x1b[1A\r9s left\x1b[J\x1b[1A\r8s left\x1b[J\x1b[1A\r\x1b[J"
+    );
+}
+
+#[test]
+fn bar_refits_when_the_terminal_grows() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_bar(20)
+        .track_width(fake_width);
+
+    WIDTH.set(Some(8));
+    countdown.tick(Duration::from_secs(4));
+    WIDTH.set(Some(14));
+    countdown.tick(Duration::from_secs(2));
+
+    assert_eq!(drawn(&countdown), "\r4s left\x1b[K\r██▌   2s left\x1b[K");
+}
+
+#[test]
+fn zero_width_is_ignored() {
+    let mut countdown = Countdown::new(Vec::new(), Mode::Ansi).track_width(fake_width);
+
+    WIDTH.set(Some(0));
+    countdown.tick(Duration::from_secs(10));
+    countdown.tick(Duration::from_secs(9));
+
+    assert_eq!(drawn(&countdown), "\r10s left\x1b[K\r9s left\x1b[K");
 }

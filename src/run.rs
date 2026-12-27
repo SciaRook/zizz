@@ -55,16 +55,11 @@ pub fn execute(cmd: Command) -> ExitCode {
                     .with_charset(select_charset(
                         look.charset,
                         guess_charset(cfg!(windows), |name| env::var(name).ok()),
-                    ));
+                    ))
+                    .track_width(terminal_width);
                 match look.style {
                     Style::Countdown => Box::new(countdown),
-                    Style::Bar => {
-                        let countdown = countdown.with_bar(BAR_WIDTH);
-                        match terminal_width() {
-                            Some(columns) => Box::new(countdown.fit_to(columns)),
-                            None => Box::new(countdown),
-                        }
-                    }
+                    Style::Bar => Box::new(countdown.with_bar(BAR_WIDTH)),
                     Style::Spinner => Box::new(countdown.with_spinner()),
                 }
             } else {

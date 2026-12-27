@@ -17,6 +17,8 @@ const ERASE_TO_END: &str = "\x1b[K";
 const HIDE_CURSOR: &str = "\x1b[?25l";
 /// ANSI escape sequence (DECTCEM) that shows the terminal cursor.
 const SHOW_CURSOR: &str = "\x1b[?25h";
+/// ANSI escape sequence (ED0) that clears from the cursor to the end of the screen.
+const ERASE_BELOW: &str = "\x1b[J";
 /// Maximum cells in a fitted progress bar so ultrawide terminals remain readable.
 const MAX_BAR_WIDTH: usize = 50;
 
@@ -93,6 +95,8 @@ pub struct Countdown<W> {
     format: TimeFormat,
     charset: Charset,
     cursor_hidden: bool,
+    /// Reads the terminal width before every frame, from [`Countdown::track_width`].
+    width_source: Option<fn() -> Option<usize>>,
 }
 
 impl<W: Write> Countdown<W> {
@@ -108,6 +112,7 @@ impl<W: Write> Countdown<W> {
             format: TimeFormat::default(),
             charset: Charset::default(),
             cursor_hidden: false,
+            width_source: None,
         }
     }
 
@@ -141,14 +146,44 @@ impl<W: Write> Countdown<W> {
         self
     }
 
+    /// Reads the terminal width with `columns` before every frame. The bar is
+    /// refitted to it, and after a shrink the rows the last frame wrapped into
+    /// are cleared.
+    pub fn track_width(mut self, columns: fn() -> Option<usize>) -> Self {
+        self.width_source = Some(columns);
+        self
+    }
+
     fn ensure_started(&mut self, total: Duration) -> Duration {
-        *self.total.get_or_insert_with(|| {
-            if let (Decoration::Bar(_), Some(columns)) = (self.decoration, self.columns) {
-                self.decoration =
-                    fit_bar(columns, total, self.format).map_or(Decoration::Plain, Decoration::Bar);
+        *self.total.get_or_insert(total)
+    }
+
+    /// The decoration to draw, with the bar fitted to the current width.
+    fn fitted_decoration(&self, total: Duration) -> Decoration {
+        match (self.decoration, self.columns) {
+            (Decoration::Bar(_), Some(columns)) => {
+                fit_bar(columns, total, self.format).map_or(Decoration::Plain, Decoration::Bar)
             }
-            total
-        })
+            (decoration, _) => decoration,
+        }
+    }
+
+    /// Reads the width again and returns how many rows above the cursor the
+    /// frame on screen takes up at that width.
+    fn wrapped_rows(&mut self) -> usize {
+        let Some(columns) = self
+            .width_source
+            .and_then(|source| source())
+            .filter(|&columns| columns > 0)
+        else {
+            return 0;
+        };
+        self.columns = Some(columns);
+        self.shown
+            .chars()
+            .count()
+            .div_ceil(columns)
+            .saturating_sub(1)
     }
 }
 
@@ -169,8 +204,9 @@ impl<W: Write> Output for Countdown<W> {
         let total = self.ensure_started(remaining);
         let elapsed = total.saturating_sub(remaining);
 
+        let wrapped = self.wrapped_rows();
         let text = countdown_text(remaining, self.format);
-        let prefix = match self.decoration {
+        let prefix = match self.fitted_decoration(total) {
             Decoration::Plain => String::new(),
             Decoration::Bar(width) => match self.charset {
                 Charset::Unicode => bar(elapsed, total, width) + " ",
@@ -188,14 +224,15 @@ impl<W: Write> Output for Countdown<W> {
         };
         let output_text = format!("{prefix}{text}");
 
-        if self.shown != output_text {
+        if wrapped > 0 || self.shown != output_text {
+            let (up, erase) = move_up_and_erase(wrapped);
             // Best effort status display. Don't abort sleeping if the terminal/pipe closes.
             let _ = match self.mode {
                 Mode::Styled => {
                     let styled_output = format!("{prefix}{}", emphasise(&text));
-                    write!(self.out, "\r{styled_output}{ERASE_TO_END}")
+                    write!(self.out, "{up}\r{styled_output}{erase}")
                 }
-                Mode::Ansi => write!(self.out, "\r{output_text}{ERASE_TO_END}"),
+                Mode::Ansi => write!(self.out, "{up}\r{output_text}{erase}"),
                 Mode::Spaces => {
                     // Chars, not bytes. Block chars are 3 bytes
                     let old = self.shown.chars().count();
@@ -210,9 +247,10 @@ impl<W: Write> Output for Countdown<W> {
 
     fn finish(&mut self) {
         if !self.shown.is_empty() {
+            let (up, erase) = move_up_and_erase(self.wrapped_rows());
             // Best effort cleanup. Ignore IO errors if stderr/pipe is already closed.
             let _ = match self.mode {
-                Mode::Styled | Mode::Ansi => write!(self.out, "\r{ERASE_TO_END}"),
+                Mode::Styled | Mode::Ansi => write!(self.out, "{up}\r{erase}"),
                 Mode::Spaces => write!(
                     self.out,
                     "\r{:width$}\r",
@@ -433,6 +471,16 @@ fn fit_bar(columns: usize, total: Duration, format: TimeFormat) -> Option<usize>
         .checked_sub(reserved)
         .filter(|&cells| cells > 0)
         .map(|cells| cells.min(MAX_BAR_WIDTH))
+}
+
+/// The cursor movement and erase that redraw a frame which wrapped into
+/// `wrapped` rows above the cursor.
+fn move_up_and_erase(wrapped: usize) -> (String, &'static str) {
+    if wrapped == 0 {
+        (String::new(), ERASE_TO_END)
+    } else {
+        (format!("\x1b[{wrapped}A"), ERASE_BELOW)
+    }
 }
 
 /// One turn of the spinner, in braille dots.
