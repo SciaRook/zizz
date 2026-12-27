@@ -2,7 +2,8 @@
 
 use jiff::ZonedDateTime;
 use std::env;
-use std::io::{self, IsTerminal};
+use std::io::{self, IsTerminal, Write};
+use std::panic;
 use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
@@ -47,15 +48,14 @@ pub fn execute(cmd: Command) -> ExitCode {
                 None
             };
             let mut output: Box<dyn Output> = if draw {
-                let countdown = Countdown::new(
-                    io::stderr(),
-                    select_mode(look.color, vt.is_some(), no_color()),
-                )
-                .with_format(look.format.into())
-                .with_charset(select_charset(
-                    look.charset,
-                    guess_charset(cfg!(windows), |name| env::var(name).ok()),
-                ));
+                let mode = select_mode(look.color, vt.is_some(), no_color());
+                install_panic_hook(panic_restore(&mode));
+                let countdown = Countdown::new(io::stderr(), mode)
+                    .with_format(look.format.into())
+                    .with_charset(select_charset(
+                        look.charset,
+                        guess_charset(cfg!(windows), |name| env::var(name).ok()),
+                    ));
                 match look.style {
                     Style::Countdown => Box::new(countdown),
                     Style::Bar => {
@@ -111,6 +111,23 @@ pub fn execute(cmd: Command) -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// Bytes that leave the terminal usable when zizz panics mid-countdown.
+fn panic_restore(mode: &Mode) -> &'static str {
+    match mode {
+        Mode::Styled | Mode::Ansi => "\r\x1b[K\x1b[?25h",
+        Mode::Spaces => "\n",
+    }
+}
+
+/// Writes `restore` to stderr before the default panic message.
+fn install_panic_hook(restore: &'static str) {
+    let default_hook = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
+        let _ = io::stderr().write_all(restore.as_bytes());
+        default_hook(info);
+    }));
 }
 
 fn sleep_for(wait: Duration, output: &mut dyn Output, stop: &Receiver<()>) -> ExitCode {

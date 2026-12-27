@@ -128,3 +128,10 @@ fn should_draw_cases() {
         );
     }
 }
+
+#[test]
+fn panic_restore_cases() {
+    assert_eq!(panic_restore(&Mode::Styled), "\r\x1b[K\x1b[?25h");
+    assert_eq!(panic_restore(&Mode::Ansi), "\r\x1b[K\x1b[?25h");
+    assert_eq!(panic_restore(&Mode::Spaces), "\n");
+}

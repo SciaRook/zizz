@@ -45,6 +45,7 @@ Use `zizz --help` to list all available options.
 | 0     | Waiting finished        |
 | 1      | Waiting cannot happen: The time has passed or is too far into the future                        |
 | 2       | The input can't be parsed                                                                                                |
+| 101        | zizz crashed (a bug, please report it)                                                                                                                         |
 | 130        | Interrupted: Ctrl-C , or SIGTERM or SIGHUP on Unix                                                                                                                         |
 
 
