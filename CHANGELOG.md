@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `--no-quiet`, to draw even when `ZIZZ_QUIET` or the config file says quiet.
 - `--style dots` draws a row of dots that fill up.
 - Library API:
-  - `Animation` and `Countdown::with_animation` pick what is drawn in front of the time left. `Animation` is `#[non-exhaustive]`, this is so new styles can be added later without causing a breaking change.
+  - `Animation` and `Countdown::with_animation` pick what is drawn in front of the time left. `Animation` is `#[non_exhaustive]`, this is so new styles can be added later without causing a breaking change.
 
 ## [0.2.1] - 2026-12-28
 
