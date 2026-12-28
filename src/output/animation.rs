@@ -20,13 +20,17 @@ pub enum Animation {
     Spinner,
     /// A row of dots that fill up.
     Dots,
+    /// One character that fills up in steps, like a pie.
+    Pie,
+    /// A ball bouncing between brackets.
+    Bounce,
 }
 
 impl Animation {
     /// Whether it is as wide as the cells it's given, so it gets fitted to
     /// the terminal.
     pub(super) fn fills_cells(self) -> bool {
-        matches!(self, Animation::Bar | Animation::Dots)
+        matches!(self, Animation::Bar | Animation::Dots | Animation::Bounce)
     }
 }
 
@@ -47,6 +51,10 @@ pub(super) fn draw(
         (Animation::Spinner, Charset::Ascii) => spinner_frame(elapsed, &ASCII_SPINNER).to_string(),
         (Animation::Dots, Charset::Unicode) => row(elapsed, total, cells, '●', '○'),
         (Animation::Dots, Charset::Ascii) => row(elapsed, total, cells, '*', '.'),
+        (Animation::Pie, Charset::Unicode) => stage(elapsed, total, &PIE).to_string(),
+        (Animation::Pie, Charset::Ascii) => stage(elapsed, total, &ASCII_PIE).to_string(),
+        (Animation::Bounce, Charset::Unicode) => bounce(elapsed, cells, '●'),
+        (Animation::Bounce, Charset::Ascii) => bounce(elapsed, cells, 'o'),
     };
     drawn + " "
 }
@@ -121,4 +129,53 @@ pub(super) fn spinner_frame(elapsed: Duration, frames: &[char]) -> char {
     let step = elapsed.as_nanos() / SPINNER_STEP.as_nanos();
     // The remainder is below `frames.len()` to make it fit in a `usize`
     frames[(step % frames.len() as u128) as usize]
+}
+
+/// The pie from empty to full.
+const PIE: [&str; 5] = ["○", "◔", "◑", "◕", "●"];
+
+/// The pie in plain ASCII.
+const ASCII_PIE: [&str; 4] = ["[ ]", "[.]", "[:]", "[#]"];
+
+/// The stage of `stages` reached once, `elapsed` of `total` has passed. Each
+/// stage gets an equal share of the time.
+pub(super) fn stage<T: Copy>(elapsed: Duration, total: Duration, stages: &[T]) -> T {
+    let last = stages.len() - 1;
+    // `filled_steps` is at most `stages.len()`, making this fit in a `usize`
+    let reached = filled_steps(elapsed, total, stages.len() as u128) as usize;
+    stages[reached.min(last)]
+}
+
+/// How long the bouncing ball stays in each cell.
+const BOUNCE_STEP: Duration = Duration::from_millis(80);
+
+/// `ball` bouncing between brackets, `cells` wide in total. Just the ball if
+/// the brackets don't fit.
+pub(super) fn bounce(elapsed: Duration, cells: usize, ball: char) -> String {
+    if cells < 3 {
+        return ball.to_string();
+    }
+    let inner = cells - 2;
+    let step = elapsed.as_nanos() / BOUNCE_STEP.as_nanos();
+    // There and back again: 0, 1, .., inner - 1, .., 1, then repeat.
+    let trip = 2 * (inner as u128 - 1);
+    let position = if trip == 0 {
+        0
+    } else {
+        // Below `trip`, which came from a `usize`
+        let along = (step % trip) as usize;
+        if along < inner {
+            along
+        } else {
+            trip as usize - along
+        }
+    };
+
+    let mut line = String::with_capacity(cells + 2);
+    line.push('[');
+    line.extend(std::iter::repeat_n(' ', position));
+    line.push(ball);
+    line.extend(std::iter::repeat_n(' ', inner - position - 1));
+    line.push(']');
+    line
 }

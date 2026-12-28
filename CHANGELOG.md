@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Environment variables `ZIZZ_STYLE`, `ZIZZ_FORMAT`, `ZIZZ_COLOR`, `ZIZZ_CHARSET`, `ZIZZ_QUIET`, priority is set between the flags and the config file. `ZIZZ_CONFIG` points at another config file.
 - `--no-quiet`, to draw even when `ZIZZ_QUIET` or the config file says quiet.
 - `--style dots` draws a row of dots that fill up.
+- `--style pie`: one character that fills up in steps.
+- `--style bounce`: a ball bouncing between brackets.
 - Library API:
   - `Animation` and `Countdown::with_animation` pick what is drawn in front of the time left. `Animation` is `#[non_exhaustive]`, this is so new styles can be added later without causing a breaking change.
 

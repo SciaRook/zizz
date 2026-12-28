@@ -93,6 +93,10 @@ pub enum Style {
     Spinner,
     /// A row of dots that fill up, then the time left.
     Dots,
+    /// One character that fills up like a pie, then the time left.
+    Pie,
+    /// A ball bouncing between brackets, then the time left.
+    Bounce,
 }
 
 /// How zizz writes the time left.
@@ -128,6 +132,8 @@ impl From<Style> for Animation {
             Style::Bar => Animation::Bar,
             Style::Spinner => Animation::Spinner,
             Style::Dots => Animation::Dots,
+            Style::Pie => Animation::Pie,
+            Style::Bounce => Animation::Bounce,
         }
     }
 }

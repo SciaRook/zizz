@@ -1,4 +1,4 @@
-use super::animation::{bar, row, spinner_frame};
+use super::animation::{bar, bounce, row, spinner_frame, stage};
 use super::*;
 use std::cell::Cell;
 
@@ -619,4 +619,65 @@ fn with_animation_bar_matches_with_bar() {
         countdown.tick(Duration::from_secs(3));
     }
     assert_eq!(drawn(&a), drawn(&b));
+}
+
+#[test]
+fn stage_cases() {
+    let s = Duration::from_secs;
+    let stages = ['a', 'b', 'c', 'd'];
+
+    let cases = [
+        (s(0), 'a'),
+        (s(24), 'a'),
+        (s(25), 'b'),
+        (s(50), 'c'),
+        (s(99), 'd'),
+        (s(100), 'd'),
+    ];
+
+    for (elapsed, expected) in cases {
+        assert_eq!(stage(elapsed, s(100), &stages), expected, "{elapsed:?}");
+    }
+}
+
+#[test]
+fn bounce_goes_there_and_back() {
+    let ms = Duration::from_millis;
+
+    let cases = [
+        (ms(0), "[o  ]"),
+        (ms(80), "[ o ]"),
+        (ms(160), "[  o]"),
+        (ms(240), "[ o ]"),
+        (ms(320), "[o  ]"),
+        (ms(400), "[ o ]"),
+    ];
+
+    for (elapsed, expected) in cases {
+        assert_eq!(bounce(elapsed, 5, 'o'), expected, "{elapsed:?}");
+    }
+    assert_eq!(bounce(ms(500), 3, 'o'), "[o]");
+    assert_eq!(bounce(ms(500), 2, 'o'), "o");
+}
+
+#[test]
+fn pie_and_bounce_countdowns() {
+    let mut pie = Countdown::new(Vec::new(), Mode::Ansi).with_animation(Animation::Pie);
+    pie.start(Duration::from_secs(4));
+    pie.tick(Duration::from_secs(2));
+    assert_eq!(drawn(&pie), "\x1b[?25l\r◑ 2s left\x1b[K");
+
+    let mut ascii_pie = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_animation(Animation::Pie)
+        .with_charset(Charset::Ascii);
+    ascii_pie.start(Duration::from_secs(4));
+    ascii_pie.tick(Duration::from_secs(2));
+    assert_eq!(drawn(&ascii_pie), "\x1b[?25l\r[:] 2s left\x1b[K");
+
+    let mut bounce = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_animation(Animation::Bounce)
+        .fit_to(14);
+    bounce.start(Duration::from_secs(4));
+    bounce.tick(Duration::from_secs(4));
+    assert_eq!(drawn(&bounce), "\x1b[?25l\r[●  ] 4s left\x1b[K");
 }

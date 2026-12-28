@@ -31,6 +31,8 @@ zizz 2026-12-24T08:00   # until a date and time
 zizz --style bar 5m     # a progress bar
 zizz --style spinner 5m # a spinner
 zizz --style dots 5m    # a row of dots
+zizz --style pie 5m     # one character filling up
+zizz --style bounce 5m  # a bouncing ball
 zizz -q 5m              # draw nothing. similar behaviour to sleep
 zizz -n 14:30           # print how long zizz would wait for, without sleeping
 ```
