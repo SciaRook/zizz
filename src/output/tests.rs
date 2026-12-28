@@ -557,3 +557,16 @@ fn zero_width_is_ignored() {
 
     assert_eq!(drawn(&countdown), "\r10s left\x1b[K\r9s left\x1b[K");
 }
+
+#[test]
+fn deadline_inside_the_spin_window_is_waited_out() {
+    let (_sender, stop) = mpsc::channel();
+    let mut recorder = Recorder::default();
+    let deadline = Instant::now() + Duration::from_millis(2);
+
+    let wake = sleep_until_or_stop(deadline, Duration::from_millis(50), &mut recorder, &stop);
+
+    assert_eq!(wake, Wake::Deadline);
+    assert!(Instant::now() >= deadline);
+    assert!(recorder.ticks.len() <= 1, "{} ticks", recorder.ticks.len());
+}

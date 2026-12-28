@@ -21,6 +21,9 @@ const SHOW_CURSOR: &str = "\x1b[?25h";
 const ERASE_BELOW: &str = "\x1b[J";
 /// Maximum cells in a fitted progress bar so ultrawide terminals remain readable.
 const MAX_BAR_WIDTH: usize = 50;
+/// How long before the deadline zizz stops sleeping and spins, so it wakes on
+/// time even though `recv_timeout` rounds up to whole milliseconds on Windows.
+const SPIN: Duration = Duration::from_millis(3);
 
 /// How [`Countdown`] writes the time left.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -345,7 +348,15 @@ pub fn sleep_until_or_stop(
             return Wake::Deadline;
         }
 
-        let next = until_next_frame(remaining_time, frame);
+        if remaining_time <= SPIN {
+            while Instant::now() < deadline {
+                std::hint::spin_loop();
+            }
+            output.finish();
+            return Wake::Deadline;
+        }
+
+        let next = until_next_frame(remaining_time, frame).min(remaining_time - SPIN);
         match stop.recv_timeout(next) {
             Ok(()) => {
                 output.finish();
