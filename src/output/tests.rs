@@ -570,3 +570,23 @@ fn deadline_inside_the_spin_window_is_waited_out() {
     assert!(Instant::now() >= deadline);
     assert!(recorder.ticks.len() <= 1, "{} ticks", recorder.ticks.len());
 }
+
+#[test]
+fn count_down_ends_when_time_left_jumps_to_zero() {
+    let (_sender, stop) = mpsc::channel();
+    let mut recorder = Recorder::default();
+    let hour = Duration::from_secs(3_600);
+    let mut answers = [hour, hour, Duration::ZERO].into_iter();
+
+    let wake = count_down(
+        || answers.next().unwrap_or_default(),
+        Duration::from_millis(50),
+        &mut recorder,
+        &stop,
+    );
+
+    assert_eq!(wake, Wake::Deadline);
+    assert_eq!(recorder.total, Some(hour));
+    assert_eq!(recorder.ticks, [hour]);
+    assert!(recorder.finished);
+}

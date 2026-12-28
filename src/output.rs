@@ -330,10 +330,29 @@ pub fn sleep_until_or_stop(
     output: &mut dyn Output,
     stop: &Receiver<()>,
 ) -> Wake {
-    output.start(deadline.saturating_duration_since(Instant::now()));
+    count_down(
+        || deadline.saturating_duration_since(Instant::now()),
+        frame,
+        output,
+        stop,
+    )
+}
+
+/// Like [`sleep_until_or_stop`], but asks `time_left` how long is left before
+/// every frame instead of counting down to a fixed [`Instant`].
+///
+/// Use it when the end can move, for example a wall-clock time that should
+/// still be hit after the computer was suspended or its clock was changed.
+pub fn count_down(
+    mut time_left: impl FnMut() -> Duration,
+    frame: Duration,
+    output: &mut dyn Output,
+    stop: &Receiver<()>,
+) -> Wake {
+    output.start(time_left());
 
     loop {
-        let remaining_time = deadline.saturating_duration_since(Instant::now());
+        let remaining_time = time_left();
 
         if remaining_time.is_zero() {
             output.finish();
@@ -342,14 +361,14 @@ pub fn sleep_until_or_stop(
 
         output.tick(remaining_time);
 
-        let remaining_time = deadline.saturating_duration_since(Instant::now());
+        let remaining_time = time_left();
         if remaining_time.is_zero() {
             output.finish();
             return Wake::Deadline;
         }
 
         if remaining_time <= SPIN {
-            while Instant::now() < deadline {
+            while !time_left().is_zero() {
                 std::hint::spin_loop();
             }
             output.finish();

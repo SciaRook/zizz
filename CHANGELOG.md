@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Library API:
   - `sleep_until_or_stop` and `Wake`. This function is a sleep that a message on a channel can end early.
   - `Countdown::track_width` follows terminal resizes.
+  - `count_down`. This is a sleep that asks a function how long is left before every frame.
 
 ### Changed
 - Ctrl-C (and SIGTERM or SIGHUP on Unix) erases the countdown line, restores the console, and exits with code 130.
@@ -19,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Resizing the terminal while zizz draws no longer leaves broken lines. The bar refits to the new width.
+- zizz ran using clock times or date-time targets wake at the right time after the computer was suspended or the system clock was changed.
 - Library API:
   - `VirtualTerminal` can be named from outside the crate, as `zizz::VirtualTerminal`. In 0.2.0, `enable_virtual_terminal` returned it but it wasn't exported.
 

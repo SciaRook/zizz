@@ -6,9 +6,9 @@ use std::io::{self, IsTerminal, Write};
 use std::panic;
 use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use zizz::{
-    Charset, Countdown, Mode, Output, Silent, Wake, enable_virtual_terminal, no_color,
+    Charset, Countdown, Mode, Output, Silent, Wake, count_down, enable_virtual_terminal, no_color,
     sleep_until_or_stop, terminal_width, until_clock_time, until_date_time,
 };
 
@@ -69,7 +69,7 @@ pub fn execute(cmd: Command) -> ExitCode {
             match wait {
                 Wait::For(nanos) => sleep_for(Duration::from_nanos(nanos), output.as_mut(), &stop),
                 Wait::Until(time) => match until_clock_time(&ZonedDateTime::now(), time) {
-                    Ok(wait) => sleep_for(wait, output.as_mut(), &stop),
+                    Ok(wait) => sleep_until_wall_clock(wait, output.as_mut(), &stop),
                     Err(error) => {
                         eprintln!("zizz: {error}");
                         ExitCode::FAILURE
@@ -77,7 +77,7 @@ pub fn execute(cmd: Command) -> ExitCode {
                 },
                 Wait::UntilDateTime(date_time) => {
                     match until_date_time(&ZonedDateTime::now(), date_time) {
-                        Ok(Some(wait)) => sleep_for(wait, output.as_mut(), &stop),
+                        Ok(Some(wait)) => sleep_until_wall_clock(wait, output.as_mut(), &stop),
                         Ok(None) => {
                             eprintln!("zizz: {date_time} has already passed");
                             ExitCode::FAILURE
@@ -126,7 +126,29 @@ fn install_panic_hook(restore: &'static str) {
 }
 
 fn sleep_for(wait: Duration, output: &mut dyn Output, stop: &Receiver<()>) -> ExitCode {
-    match sleep_until_or_stop(Instant::now() + wait, FRAME, output, stop) {
+    exit_code(sleep_until_or_stop(
+        Instant::now() + wait,
+        FRAME,
+        output,
+        stop,
+    ))
+}
+
+/// Sleeps until `wait` from now on the wall clock, meaning a suspend or a clock
+/// change doesn't move the end.
+fn sleep_until_wall_clock(
+    wait: Duration,
+    output: &mut dyn Output,
+    stop: &Receiver<()>,
+) -> ExitCode {
+    // Targets end at year 9999 at the latest, well inside `SystemTime`'s range.
+    let target = SystemTime::now() + wait;
+    let time_left = || target.duration_since(SystemTime::now()).unwrap_or_default();
+    exit_code(count_down(time_left, FRAME, output, stop))
+}
+
+fn exit_code(wake: Wake) -> ExitCode {
+    match wake {
         Wake::Deadline => ExitCode::SUCCESS,
         Wake::Stopped => ExitCode::from(INTERRUPTED),
     }
