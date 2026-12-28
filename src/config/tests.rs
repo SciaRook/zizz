@@ -114,12 +114,12 @@ fn from_env_skips_unset_and_empty() {
 
 #[test]
 fn from_env_rejects_unknown_values() {
-    let bad_style = from_env(vars(&[("ZIZZ_STYLE", "bars")])).unwrap_err();
+    let bad_color = from_env(vars(&[("ZIZZ_COLOR", "sometimes")])).unwrap_err();
     let bad_quiet = from_env(vars(&[("ZIZZ_QUIET", "maybe")])).unwrap_err();
 
     assert_eq!(
-        bad_style.to_string(),
-        "ZIZZ_STYLE: invalid value 'bars' (expected countdown, bar, spinner)"
+        bad_color.to_string(),
+        "ZIZZ_COLOR: invalid value 'sometimes' (expected auto, always, never)"
     );
     assert_eq!(
         bad_quiet.to_string(),

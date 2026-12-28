@@ -3,7 +3,9 @@
 use clap::{Args, Parser, ValueEnum};
 use jiff::civil;
 use serde::Deserialize;
-use zizz::{DurationError, TimeFormat, parse_clock_time, parse_date_time, parse_duration};
+use zizz::{
+    Animation, DurationError, TimeFormat, parse_clock_time, parse_date_time, parse_duration,
+};
 
 #[derive(Debug, PartialEq)]
 pub enum Wait {
@@ -89,6 +91,8 @@ pub enum Style {
     Bar,
     /// A spinner, then the time left.
     Spinner,
+    /// A row of dots that fill up, then the time left.
+    Dots,
 }
 
 /// How zizz writes the time left.
@@ -115,6 +119,17 @@ pub enum CharsetChoice {
     Unicode,
     /// Only ASCII, for fonts without special characters.
     Ascii,
+}
+
+impl From<Style> for Animation {
+    fn from(style: Style) -> Self {
+        match style {
+            Style::Countdown => Animation::Plain,
+            Style::Bar => Animation::Bar,
+            Style::Spinner => Animation::Spinner,
+            Style::Dots => Animation::Dots,
+        }
+    }
 }
 
 // The library's time format stays free of clap. This is the one place

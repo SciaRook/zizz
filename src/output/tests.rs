@@ -1,3 +1,4 @@
+use super::animation::{bar, row, spinner_frame};
 use super::*;
 use std::cell::Cell;
 
@@ -261,7 +262,7 @@ fn ascii_bar_cases() {
 
     for (elapsed, total, width, expected) in cases {
         assert_eq!(
-            ascii_bar(elapsed, total, width),
+            row(elapsed, total, width, '#', '.'),
             expected,
             "{elapsed:?} of {total:?}"
         );
@@ -589,4 +590,33 @@ fn count_down_ends_when_time_left_jumps_to_zero() {
     assert_eq!(recorder.total, Some(hour));
     assert_eq!(recorder.ticks, [hour]);
     assert!(recorder.finished);
+}
+
+#[test]
+fn dots_fill_up() {
+    let mut dots = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_animation(Animation::Dots)
+        .fit_to(13);
+    dots.start(Duration::from_secs(4));
+    dots.tick(Duration::from_secs(2));
+    assert_eq!(drawn(&dots), "\x1b[?25l\r●●○○ 2s left\x1b[K");
+
+    let mut ascii = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_animation(Animation::Dots)
+        .with_charset(Charset::Ascii)
+        .fit_to(13);
+    ascii.start(Duration::from_secs(4));
+    ascii.tick(Duration::from_secs(2));
+    assert_eq!(drawn(&ascii), "\x1b[?25l\r**.. 2s left\x1b[K");
+}
+
+#[test]
+fn with_animation_bar_matches_with_bar() {
+    let mut a = Countdown::new(Vec::new(), Mode::Ansi).with_animation(Animation::Bar);
+    let mut b = Countdown::new(Vec::new(), Mode::Ansi).with_bar(20);
+    for countdown in [&mut a, &mut b] {
+        countdown.start(Duration::from_secs(4));
+        countdown.tick(Duration::from_secs(3));
+    }
+    assert_eq!(drawn(&a), drawn(&b));
 }

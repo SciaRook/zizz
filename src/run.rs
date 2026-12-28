@@ -12,14 +12,11 @@ use zizz::{
     sleep_until_or_stop, terminal_width, until_clock_time, until_date_time,
 };
 
-use crate::cli::{CharsetChoice, ColorChoice, Command, Style, Wait};
+use crate::cli::{CharsetChoice, ColorChoice, Command, Wait};
 use crate::config;
 
 /// Target interval between countdown frame updates while sleeping.
 const FRAME: Duration = Duration::from_millis(50);
-
-/// Cells in the progress bar when the terminal doesn't say how wide it is.
-const BAR_WIDTH: usize = 20;
 
 /// Exit code sent after Ctrl-C (or SIGTERM/SIGHUP): 128 + SIGINT's number, 2.
 const INTERRUPTED: u8 = 130;
@@ -65,11 +62,7 @@ pub fn execute(cmd: Command) -> ExitCode {
                         guess_charset(cfg!(windows), |name| env::var(name).ok()),
                     ))
                     .track_width(terminal_width);
-                match look.style.unwrap_or_default() {
-                    Style::Countdown => Box::new(countdown),
-                    Style::Bar => Box::new(countdown.with_bar(BAR_WIDTH)),
-                    Style::Spinner => Box::new(countdown.with_spinner()),
-                }
+                Box::new(countdown.with_animation(look.style.unwrap_or_default().into()))
             } else {
                 Box::new(Silent)
             };

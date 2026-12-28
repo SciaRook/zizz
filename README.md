@@ -30,6 +30,7 @@ zizz 14:30              # until the next 14:30
 zizz 2026-12-24T08:00   # until a date and time
 zizz --style bar 5m     # a progress bar
 zizz --style spinner 5m # a spinner
+zizz --style dots 5m    # a row of dots
 zizz -q 5m              # draw nothing. similar behaviour to sleep
 zizz -n 14:30           # print how long zizz would wait for, without sleeping
 ```
@@ -47,7 +48,7 @@ zizz reads an optional `config.toml` from:
 Every key is optional and takes the same values as the flag with the same name:
 
 ```toml
-style = "bar"     # countdown, bar, spinner
+style = "bar"     # countdown, bar, spinner, dots
 format = "clock"  # human, clock, seconds
 color = "auto"    # auto, always, never
 charset = "auto"  # auto, unicode, ascii
@@ -58,7 +59,7 @@ The same settings can come from environment variables, with the same values as t
 
 | Variable | Values |
 |---|---|
-| `ZIZZ_STYLE`         | `countdown`, `bar`, `spinner`       |
+| `ZIZZ_STYLE`         | `countdown`, `bar`, `spinner`, `dots`       |
 | `ZIZZ_FORMAT`                     | `human`, `clock`, `seconds`                                    |
 | `ZIZZ_COLOR`                                  | `auto`, `always`, `never`                                                               |
 | `ZIZZ_CHARSET`                                  | `auto`, `unicode`, `ascii`                                    |

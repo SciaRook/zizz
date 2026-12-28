@@ -5,6 +5,10 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+mod animation;
+
+pub use animation::Animation;
+
 /// ANSI escape sequence (SGR 1) that enables bold text intensity.
 const BOLD: &str = "\x1b[1m";
 /// ANSI escape sequence (SGR 2) that enables dim text intensity.
@@ -21,6 +25,8 @@ const SHOW_CURSOR: &str = "\x1b[?25h";
 const ERASE_BELOW: &str = "\x1b[J";
 /// Maximum cells in a fitted progress bar so ultrawide terminals remain readable.
 const MAX_BAR_WIDTH: usize = 50;
+/// Cells for a bar or dots when nothing sets the width.
+const DEFAULT_CELLS: usize = 20;
 /// How long before the deadline zizz stops sleeping and spins, so it wakes on
 /// time even though `recv_timeout` rounds up to whole milliseconds on Windows.
 const SPIN: Duration = Duration::from_millis(3);
@@ -58,17 +64,6 @@ pub enum Charset {
     Ascii,
 }
 
-/// What [`Countdown`] draws in front of the countdown text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Decoration {
-    /// Only the text.
-    Plain,
-    /// A progress bar this many cells wide.
-    Bar(usize),
-    /// A spinner that turns as time passes.
-    Spinner,
-}
-
 /// Displays progress updates while `zizz` is sleeping.
 pub trait Output {
     /// Called once, before the first tick, with the whole wait.
@@ -90,7 +85,9 @@ pub struct Countdown<W> {
     shown: String,
     out: W,
     mode: Mode,
-    decoration: Decoration,
+    animation: Animation,
+    /// How wide a bar or dots are, unless fitted to the terminal.
+    cells: usize,
     /// The whole wait, from [`Output::start`] (or the first [`Output::tick`] if `start` was not called).
     total: Option<Duration>,
     /// Terminal columns to fit the bar into, from [`Countdown::fit_to`].
@@ -109,7 +106,8 @@ impl<W: Write> Countdown<W> {
             shown: String::new(),
             out,
             mode,
-            decoration: Decoration::Plain,
+            animation: Animation::Plain,
+            cells: DEFAULT_CELLS,
             total: None,
             columns: None,
             format: TimeFormat::default(),
@@ -121,13 +119,22 @@ impl<W: Write> Countdown<W> {
 
     /// Draws a progress bar `width` cells wide in front of the countdown text.
     pub fn with_bar(mut self, width: usize) -> Self {
-        self.decoration = Decoration::Bar(width);
+        self.animation = Animation::Bar;
+        self.cells = width;
         self
     }
 
     /// Draws a spinner in front of the countdown text.
     pub fn with_spinner(mut self) -> Self {
-        self.decoration = Decoration::Spinner;
+        self.animation = Animation::Spinner;
+        self
+    }
+
+    /// Draws `animation` in front of the countdown text. A bar or dots are
+    /// 20 cells wide unless [`Countdown::with_bar`], [`Countdown::fit_to`] or
+    /// [`Countdown::track_width`] say otherwise.
+    pub fn with_animation(mut self, animation: Animation) -> Self {
+        self.animation = animation;
         self
     }
 
@@ -161,13 +168,17 @@ impl<W: Write> Countdown<W> {
         *self.total.get_or_insert(total)
     }
 
-    /// The decoration to draw, with the bar fitted to the current width.
-    fn fitted_decoration(&self, total: Duration) -> Decoration {
-        match (self.decoration, self.columns) {
-            (Decoration::Bar(_), Some(columns)) => {
-                fit_bar(columns, total, self.format).map_or(Decoration::Plain, Decoration::Bar)
+    /// The animation to draw and its cells, fitted to the current width.
+    /// Plain if not even one cell fits.
+    fn fitted(&self, total: Duration) -> (Animation, usize) {
+        match self.columns {
+            Some(columns) if self.animation.fills_cells() => {
+                match fit_bar(columns, total, self.format) {
+                    Some(cells) => (self.animation, cells),
+                    None => (Animation::Plain, 0),
+                }
             }
-            (decoration, _) => decoration,
+            _ => (self.animation, self.cells),
         }
     }
 
@@ -209,22 +220,8 @@ impl<W: Write> Output for Countdown<W> {
 
         let wrapped = self.wrapped_rows();
         let text = countdown_text(remaining, self.format);
-        let prefix = match self.fitted_decoration(total) {
-            Decoration::Plain => String::new(),
-            Decoration::Bar(width) => match self.charset {
-                Charset::Unicode => bar(elapsed, total, width) + " ",
-                Charset::Ascii => ascii_bar(elapsed, total, width) + " ",
-            },
-            Decoration::Spinner => {
-                // Arrays of different lengths are different types
-                // As slices they are one
-                let frames: &[char] = match self.charset {
-                    Charset::Unicode => &SPINNER,
-                    Charset::Ascii => &ASCII_SPINNER,
-                };
-                format!("{} ", spinner_frame(elapsed, frames))
-            }
-        };
+        let (animation, cells) = self.fitted(total);
+        let prefix = animation::draw(animation, self.charset, elapsed, total, cells);
         let output_text = format!("{prefix}{text}");
 
         if wrapped > 0 || self.shown != output_text {
@@ -440,57 +437,6 @@ fn until_next_frame(remaining: Duration, frame: Duration) -> Duration {
     }
 }
 
-/// A completely filled cell.
-const FULL: char = '\u{2588}';
-
-/// Partial blocks
-const EIGHTHS: [char; 8] = [
-    ' ', '\u{258F}', '\u{258E}', '\u{258D}', '\u{258C}', '\u{258B}', '\u{258A}', '\u{2589}',
-];
-
-/// A bar `width` cells wide, filled to how much of `total` has `elapsed`,
-/// in steps of an eigth of a cell.
-fn bar(elapsed: Duration, total: Duration, width: usize) -> String {
-    let filled = filled_steps(elapsed, total, width as u128 * 8);
-
-    // `filled` is at most `width * 8`, these fit back in a `usize`
-    let full = (filled / 8) as usize;
-    let partial = (filled % 8) as usize;
-
-    let mut bar = String::with_capacity(width * 3);
-    for _ in 0..full {
-        bar.push(FULL);
-    }
-    if full < width {
-        bar.push(EIGHTHS[partial]);
-        for _ in full + 1..width {
-            bar.push(' ');
-        }
-    }
-    bar
-}
-
-/// A bar `width` cells wide in ASCII: `#` for whole cells passed, `.` for
-/// the rest.
-fn ascii_bar(elapsed: Duration, total: Duration, width: usize) -> String {
-    // At most `width`, these fit back in a `usize`
-    let full = filled_steps(elapsed, total, width as u128) as usize;
-    let mut bar = String::with_capacity(width);
-    bar.extend(std::iter::repeat_n('#', full));
-    bar.extend(std::iter::repeat_n('.', width - full));
-    bar
-}
-
-/// How many of `steps` are filled once `elapsed` of `total` has passed.
-/// A zero `total` counts as done.
-fn filled_steps(elapsed: Duration, total: Duration, steps: u128) -> u128 {
-    if total.is_zero() {
-        steps
-    } else {
-        (elapsed.as_nanos() * steps / total.as_nanos()).min(steps)
-    }
-}
-
 /// Bar cells that fit in `columns` next to the countdown text for `total`,
 /// or `None` if not even one does.
 fn fit_bar(columns: usize, total: Duration, format: TimeFormat) -> Option<usize> {
@@ -511,22 +457,6 @@ fn move_up_and_erase(wrapped: usize) -> (String, &'static str) {
     } else {
         (format!("\x1b[{wrapped}A"), ERASE_BELOW)
     }
-}
-
-/// One turn of the spinner, in braille dots.
-const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-
-/// One turn of the spinner in plain ASCII, for fonts without braille.
-const ASCII_SPINNER: [char; 4] = ['|', '/', '-', '\\'];
-
-/// How long each spinner character stays on screen.
-const SPINNER_STEP: Duration = Duration::from_millis(80);
-
-/// The character of `frames` to show once `elapsed` has passed.
-fn spinner_frame(elapsed: Duration, frames: &[char]) -> char {
-    let step = elapsed.as_nanos() / SPINNER_STEP.as_nanos();
-    // The remainder is below `frames.len()` to make it fit in a `usize`
-    frames[(step % frames.len() as u128) as usize]
 }
 
 #[cfg(test)]
