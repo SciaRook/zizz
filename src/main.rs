@@ -1,6 +1,7 @@
 //! Entry point for `zizz`.
 
 mod cli;
+mod config;
 mod run;
 
 use std::env;

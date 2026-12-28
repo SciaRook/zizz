@@ -38,13 +38,31 @@ zizz draws all its outputs on stderr, and only when stderr is a terminal. stdout
 
 Use `zizz --help` to list all available options.
 
+## Configuration
+
+zizz reads an optional `config.toml` from:
+- Windows: `%APPDATA%\zizz\config.toml`
+- Linux and macOS: `$XDG_CONFIG_HOME/zizz/config.toml`, or `~/.config/zizz/config.toml`
+
+Every key is optional and takes the same values as the flag with the same name:
+
+```toml
+style = "bar"     # countdown, bar, spinner
+format = "clock"  # human, clock, seconds
+color = "auto"    # auto, always, never
+charset = "auto"  # auto, unicode, ascii
+quiet = false
+```
+
+Flags take priority over the config file. A mistake in your config stops zizz with exit code 2.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0     | Waiting finished        |
 | 1      | Waiting cannot happen: The time has passed or is too far into the future                        |
-| 2       | The input can't be parsed                                                                                                |
+| 2       | The input or config file can't be parsed                                                                                                |
 | 101        | zizz crashed (a bug, please report it)                                                                                                                         |
 | 130        | Interrupted: Ctrl-C , or SIGTERM or SIGHUP on Unix                                                                                                                         |
 

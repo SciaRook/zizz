@@ -13,6 +13,7 @@ use zizz::{
 };
 
 use crate::cli::{CharsetChoice, ColorChoice, Command, Style, Wait};
+use crate::config;
 
 /// Target interval between countdown frame updates while sleeping.
 const FRAME: Duration = Duration::from_millis(50);
@@ -30,7 +31,14 @@ pub fn execute(cmd: Command) -> ExitCode {
             println!("{}", describe(&wait));
             ExitCode::SUCCESS
         }
-        Command::Sleep(wait, look) => {
+        Command::Sleep(wait, flags) => {
+            let look = match config::load() {
+                Ok(file) => flags.or(file),
+                Err(error) => {
+                    eprintln!("zizz: {error}");
+                    return ExitCode::from(2);
+                }
+            };
             let (sender, stop) = mpsc::channel();
             // If this fails, Ctrl-C still ends zizz, only without cleaning up.
             let _ = ctrlc::set_handler(move || {
@@ -48,16 +56,16 @@ pub fn execute(cmd: Command) -> ExitCode {
                 None
             };
             let mut output: Box<dyn Output> = if draw {
-                let mode = select_mode(look.color, vt.is_some(), no_color());
+                let mode = select_mode(look.color.unwrap_or_default(), vt.is_some(), no_color());
                 install_panic_hook(panic_restore(&mode));
                 let countdown = Countdown::new(io::stderr(), mode)
-                    .with_format(look.format.into())
+                    .with_format(look.format.unwrap_or_default().into())
                     .with_charset(select_charset(
-                        look.charset,
+                        look.charset.unwrap_or_default(),
                         guess_charset(cfg!(windows), |name| env::var(name).ok()),
                     ))
                     .track_width(terminal_width);
-                match look.style {
+                match look.style.unwrap_or_default() {
                     Style::Countdown => Box::new(countdown),
                     Style::Bar => Box::new(countdown.with_bar(BAR_WIDTH)),
                     Style::Spinner => Box::new(countdown.with_spinner()),

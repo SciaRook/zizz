@@ -18,24 +18,27 @@ fn parse_valid_commands() {
 
     let look = Look::default();
     let always = Look {
-        color: Always,
+        color: Some(Always),
         ..look
     };
     let never = Look {
-        color: Never,
+        color: Some(Never),
         ..look
     };
-    let bar = Look { style: Bar, ..look };
+    let bar = Look {
+        style: Some(Bar),
+        ..look
+    };
     let spinner = Look {
-        style: Spinner,
+        style: Some(Spinner),
         ..look
     };
     let clock = Look {
-        format: Clock,
+        format: Some(Clock),
         ..look
     };
     let ascii = Look {
-        charset: CharsetChoice::Ascii,
+        charset: Some(CharsetChoice::Ascii),
         ..look
     };
     let quiet = Look {
@@ -44,7 +47,7 @@ fn parse_valid_commands() {
     };
     let quiet_bar = Look {
         quiet: true,
-        style: Bar,
+        style: Some(Bar),
         ..look
     };
 
@@ -79,7 +82,13 @@ fn parse_valid_commands() {
         // Color options
         (
             &["zizz", "--color", "auto", "5m"],
-            Sleep(For(5 * MINUTE), look),
+            Sleep(
+                For(5 * MINUTE),
+                Look {
+                    color: Some(Auto),
+                    ..look
+                },
+            ),
         ),
         (
             &["zizz", "--color=always", "5m"],
@@ -163,7 +172,7 @@ fn parse_valid_commands() {
             Sleep(
                 For(5 * MINUTE),
                 Look {
-                    format: Seconds,
+                    format: Some(Seconds),
                     ..bar
                 },
             ),

@@ -2,6 +2,7 @@
 
 use clap::{Args, Parser, ValueEnum};
 use jiff::civil;
+use serde::Deserialize;
 use zizz::{DurationError, TimeFormat, parse_clock_time, parse_date_time, parse_duration};
 
 #[derive(Debug, PartialEq)]
@@ -23,32 +24,50 @@ pub enum Command {
     InvalidDateTime(String),
 }
 
-/// How zizz draws while it sleeps, from the flags.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Args)]
+/// How zizz draws while it sleeps, from the flags or the config file.
+///
+/// `None` means "not set here": another layer sets it, or the default decides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Args, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Look {
-    /// When to use terminal colors and text styling.
-    #[arg(long, value_enum, default_value_t = ColorChoice::Auto, ignore_case = true)]
-    pub color: ColorChoice,
+    /// When to use terminal colors and text styling [default: auto].
+    #[arg(long, value_enum, ignore_case = true)]
+    pub color: Option<ColorChoice>,
 
-    /// What to draw while sleeping.
-    #[arg(long, value_enum, default_value_t = Style::Countdown, ignore_case = true)]
-    pub style: Style,
+    /// What to draw while sleeping [default: countdown].
+    #[arg(long, value_enum, ignore_case = true)]
+    pub style: Option<Style>,
 
-    /// How to write the time left.
-    #[arg(long, value_enum, default_value_t = Format::Human, ignore_case = true)]
-    pub format: Format,
+    /// How to write the time left [default: human].
+    #[arg(long, value_enum, ignore_case = true)]
+    pub format: Option<Format>,
 
-    /// Which characters to draw the bar and spinner with.
-    #[arg(long, value_enum, default_value_t, ignore_case = true)]
-    pub charset: CharsetChoice,
+    /// Which characters to draw the bar and spinner with [default: auto].
+    #[arg(long, value_enum, ignore_case = true)]
+    pub charset: Option<CharsetChoice>,
 
     /// Draw nothing while sleeping, similar behaviour to `sleep`.
     #[arg(short, long)]
+    #[serde(default)]
     pub quiet: bool,
 }
 
+impl Look {
+    /// Fills everything not set in `self` from `fallback`.
+    pub fn or(self, fallback: Look) -> Look {
+        Look {
+            color: self.color.or(fallback.color),
+            style: self.style.or(fallback.style),
+            format: self.format.or(fallback.format),
+            charset: self.charset.or(fallback.charset),
+            quiet: self.quiet || fallback.quiet,
+        }
+    }
+}
+
 /// Controls when terminal styling (bold/dim) is emitted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ColorChoice {
     /// Emit styling if stderr is a terminal and `NO_COLOR` is not set.
     #[default]
@@ -60,7 +79,8 @@ pub enum ColorChoice {
 }
 
 /// What zizz draws while it sleeps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Style {
     /// The time left, such as `1m 30s left`.
     #[default]
@@ -72,7 +92,8 @@ pub enum Style {
 }
 
 /// How zizz writes the time left.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Format {
     /// Hours, minutes and seconds, such as `1m 30s left`.
     #[default]
@@ -84,7 +105,8 @@ pub enum Format {
 }
 
 /// Which characters zizz may draw.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum CharsetChoice {
     /// Pick for this terminal.
     #[default]

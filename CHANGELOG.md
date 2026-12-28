@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- A config file, `config.toml`, for the same settings as the flags. See the README for where it goes.
+
 ## [0.2.1] - 2026-12-28
 
 ### Added
