@@ -42,12 +42,16 @@ fn parse_valid_commands() {
         ..look
     };
     let quiet = Look {
-        quiet: true,
+        quiet: Some(true),
         ..look
     };
     let quiet_bar = Look {
-        quiet: true,
+        quiet: Some(true),
         style: Some(Bar),
+        ..look
+    };
+    let not_quiet = Look {
+        quiet: Some(false),
         ..look
     };
 
@@ -188,6 +192,18 @@ fn parse_valid_commands() {
             Sleep(For(5 * MINUTE), quiet_bar),
         ),
         (&["zizz", "-qn", "5m"], DryRun(For(5 * MINUTE))),
+        (
+            &["zizz", "--no-quiet", "5m"],
+            Sleep(For(5 * MINUTE), not_quiet),
+        ),
+        (
+            &["zizz", "-q", "--no-quiet", "5m"],
+            Sleep(For(5 * MINUTE), not_quiet),
+        ),
+        (
+            &["zizz", "--no-quiet", "-q", "5m"],
+            Sleep(For(5 * MINUTE), quiet),
+        ),
     ];
 
     for (args, expected) in cases {

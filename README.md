@@ -54,7 +54,25 @@ charset = "auto"  # auto, unicode, ascii
 quiet = false
 ```
 
-Flags take priority over the config file. A mistake in your config stops zizz with exit code 2.
+The same settings can come from environment variables, with the same values as the flags (case insensitive):
+
+| Variable | Values |
+|---|---|
+| `ZIZZ_STYLE`         | `countdown`, `bar`, `spinner`       |
+| `ZIZZ_FORMAT`                     | `human`, `clock`, `seconds`                                    |
+| `ZIZZ_COLOR`                                  | `auto`, `unicode`, `ascii`                                    |
+| `ZIZZ_QUIET`                                              | `1`, `true`, `yes`, `0`, `false`, `no`                                    |
+| `ZIZZ_CONFIG`                                                          | Path to a config file to use instead of the default one.                                    |
+
+An empty variable counts as not set.
+
+When a setting comes from more than one place, the first one takes priority:
+1. Flags (`--no-quiet` undoes quiet from all other places)
+2. Environment variables
+3. The config file
+4. The defaults shown in `zizz --help`
+
+A mistake in a variable or the config file stops zizz with exit code 2, and so does a `ZIZZ_CONFIG` file that doesn't exist.
 
 ## Exit codes
 
@@ -62,7 +80,7 @@ Flags take priority over the config file. A mistake in your config stops zizz wi
 |---|---|
 | 0     | Waiting finished        |
 | 1      | Waiting cannot happen: The time has passed or is too far into the future                        |
-| 2       | The input or config file can't be parsed                                                                                                |
+| 2       | The input, a ZIZZ_* variable or the config file can't be parsed                                                                                                |
 | 101        | zizz crashed (a bug, please report it)                                                                                                                         |
 | 130        | Interrupted: Ctrl-C , or SIGTERM or SIGHUP on Unix                                                                                                                         |
 
@@ -77,7 +95,7 @@ Early development.
 - [ ] Themes and custom animations
 - [x] Silent and pipe-safe when stderr is not a terminal
 - [x] Linux, macOS, Windows cmd, PowerShell and Windows Terminal support, with an ASCII fallback included
-- [ ] Configuration via a config file, env vars, and flags
+- [x] Configuration via a config file, env vars, and flags
 - [x] Terminal restored on Ctrl+C, SIGTERM or panic
 - [x] Distribution on crates.io
 - [ ] Prebuilt binaries and packages (Scoop, Winget, Homebrew, AUR, Nix, deb, rpm)

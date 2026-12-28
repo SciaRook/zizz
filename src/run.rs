@@ -47,7 +47,7 @@ pub fn execute(cmd: Command) -> ExitCode {
 
             let draw = should_draw(
                 io::stderr().is_terminal(),
-                look.quiet,
+                look.quiet.unwrap_or(false),
                 env::var("TERM").ok().as_deref(),
             );
             let vt = if draw {

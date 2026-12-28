@@ -46,10 +46,10 @@ pub struct Look {
     #[arg(long, value_enum, ignore_case = true)]
     pub charset: Option<CharsetChoice>,
 
-    /// Draw nothing while sleeping, similar behaviour to `sleep`.
-    #[arg(short, long)]
-    #[serde(default)]
-    pub quiet: bool,
+    /// Set by `--quiet` and `--no-quiet` on [`Cli`], since clap can't map
+    /// two flags onto one field.
+    #[arg(skip)]
+    pub quiet: Option<bool>,
 }
 
 impl Look {
@@ -60,7 +60,7 @@ impl Look {
             style: self.style.or(fallback.style),
             format: self.format.or(fallback.format),
             charset: self.charset.or(fallback.charset),
-            quiet: self.quiet || fallback.quiet,
+            quiet: self.quiet.or(fallback.quiet),
         }
     }
 }
@@ -144,13 +144,28 @@ struct Cli {
     #[command(flatten)]
     look: Look,
 
+    /// Draw nothing while sleeping, similar behaviour to `sleep`.
+    #[arg(short, long, overrides_with = "no_quiet")]
+    quiet: bool,
+
+    /// Draw as usual, even if `ZIZZ_QUIET` or the config file says quiet.
+    #[arg(long, overrides_with = "quiet")]
+    no_quiet: bool,
+
     /// A duration, a clock time, or a date-time.
     wait: String,
 }
 
 /// Decides what zizz should do with its arguments.
 pub fn parse(args: &[String]) -> Result<Command, clap::Error> {
-    Cli::try_parse_from(args).map(|cli| wait_command(&cli.wait, cli.dry_run, cli.look))
+    Cli::try_parse_from(args).map(|cli| {
+        let quiet = match (cli.quiet, cli.no_quiet) {
+            (true, _) => Some(true),
+            (_, true) => Some(false),
+            _ => None,
+        };
+        wait_command(&cli.wait, cli.dry_run, Look { quiet, ..cli.look })
+    })
 }
 
 /// The command for what to wait for.
