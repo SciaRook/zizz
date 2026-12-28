@@ -60,7 +60,7 @@ Early development.
 - [x] Silent and pipe-safe when stderr is not a terminal
 - [x] Linux, macOS, Windows cmd, PowerShell and Windows Terminal support, with an ASCII fallback included
 - [ ] Configuration via a config file, env vars, and flags
-- [ ] Terminal restored on Ctrl+C, SIGTERM or panic
+- [x] Terminal restored on Ctrl+C, SIGTERM or panic
 - [x] Distribution on crates.io
 - [ ] Prebuilt binaries and packages (Scoop, Winget, Homebrew, AUR, Nix, deb, rpm)
 
