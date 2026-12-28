@@ -60,7 +60,8 @@ The same settings can come from environment variables, with the same values as t
 |---|---|
 | `ZIZZ_STYLE`         | `countdown`, `bar`, `spinner`       |
 | `ZIZZ_FORMAT`                     | `human`, `clock`, `seconds`                                    |
-| `ZIZZ_COLOR`                                  | `auto`, `unicode`, `ascii`                                    |
+| `ZIZZ_COLOR`                                  | `auto`, `always`, `never`                                                               |
+| `ZIZZ_CHARSET`                                  | `auto`, `unicode`, `ascii`                                    |
 | `ZIZZ_QUIET`                                              | `1`, `true`, `yes`, `0`, `false`, `no`                                    |
 | `ZIZZ_CONFIG`                                                          | Path to a config file to use instead of the default one.                                    |
 
