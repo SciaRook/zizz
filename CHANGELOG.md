@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Ctrl-C (and SIGTERM or SIGHUP on Unix) erases the countdown line, restores the console, and exits with code 130.
 - The cursor is hidden while the countdown, bar or spinner is drawn.
 - If zizz crashes mid-countdown, it erases the line and shows the cursor before printing an error.
+- zizz wakes closer to the deadline by spinning for the last 3 ms instead of sleeping.
 
 ### Fixed
 - Resizing the terminal while zizz draws no longer leaves broken lines. The bar refits to the new width.
