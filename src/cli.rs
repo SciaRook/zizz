@@ -97,6 +97,12 @@ pub enum Style {
     Pie,
     /// A ball bouncing between brackets, then the time left.
     Bounce,
+    /// A battery that drains as time runs out, then the time left.
+    Battery,
+    /// A battery that charges up as time passes, then the time left.
+    Charge,
+    /// A bar whose filled part ripples like a wave, then the time left.
+    Wave,
 }
 
 /// How zizz writes the time left.
@@ -134,6 +140,9 @@ impl From<Style> for Animation {
             Style::Dots => Animation::Dots,
             Style::Pie => Animation::Pie,
             Style::Bounce => Animation::Bounce,
+            Style::Battery => Animation::Battery,
+            Style::Charge => Animation::Charge,
+            Style::Wave => Animation::Wave,
         }
     }
 }

@@ -1,4 +1,4 @@
-use super::animation::{bar, bounce, row, spinner_frame, stage};
+use super::animation::{bar, battery, bounce, row, spinner_frame, stage, wave};
 use super::*;
 use std::cell::Cell;
 
@@ -680,4 +680,63 @@ fn pie_and_bounce_countdowns() {
     bounce.start(Duration::from_secs(4));
     bounce.tick(Duration::from_secs(4));
     assert_eq!(drawn(&bounce), "\x1b[?25l\r[●  ] 4s left\x1b[K");
+}
+
+#[test]
+fn battery_drains_and_charges() {
+    let total = Duration::from_secs(4);
+    let cases = [
+        (0, true, "[##########]"),
+        (1, true, "[########--]"),
+        (4, true, "[----------]"),
+        (0, false, "[----------]"),
+        (1, false, "[##--------]"),
+        (4, false, "[##########]"),
+    ];
+    for (secs, drain, expected) in cases {
+        let elapsed = Duration::from_secs(secs);
+        assert_eq!(
+            battery(elapsed, total, drain, '#', '-'),
+            expected,
+            "{secs}s, drain {drain}"
+        );
+    }
+}
+
+#[test]
+fn wave_moves_right_and_fills_up() {
+    let total = Duration::from_secs(4);
+    let shape = ['a', 'b', 'c'];
+    let cases = [
+        (0, "......"),
+        (2000, "cab..."),
+        (2080, "bca..."),
+        (4000, "bcabca"),
+    ];
+    for (ms, expected) in cases {
+        let elapsed = Duration::from_millis(ms);
+        assert_eq!(wave(elapsed, total, 6, &shape, '.'), expected, "{ms} ms");
+    }
+}
+
+#[test]
+fn battery_charge_and_wave_countdowns() {
+    let mut battery = Countdown::new(Vec::new(), Mode::Ansi).with_animation(Animation::Battery);
+    battery.start(Duration::from_secs(4));
+    battery.tick(Duration::from_secs(2));
+    assert_eq!(drawn(&battery), "\x1b[?25l\r[▮▮▮▮▮▯▯▯▯▯] 2s left\x1b[K");
+
+    let mut charge = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_animation(Animation::Charge)
+        .with_charset(Charset::Ascii);
+    charge.start(Duration::from_secs(4));
+    charge.tick(Duration::from_secs(3));
+    assert_eq!(drawn(&charge), "\x1b[?25l\r[##--------] 3s left\x1b[K");
+
+    let mut wave = Countdown::new(Vec::new(), Mode::Ansi)
+        .with_animation(Animation::Wave)
+        .fit_to(14);
+    wave.start(Duration::from_secs(4));
+    wave.tick(Duration::from_secs(2));
+    assert_eq!(drawn(&wave), "\x1b[?25l\r▄▅    2s left\x1b[K");
 }

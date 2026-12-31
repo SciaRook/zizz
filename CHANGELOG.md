@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `--style dots` draws a row of dots that fill up.
 - `--style pie`: one character that fills up in steps.
 - `--style bounce`: a ball bouncing between brackets.
+- `--style battery` and `--style charge`: a battery of 10 segments that drains or charges up
+- `--style wave`: a bar whose filled part ripples
 - Library API:
   - `Animation` and `Countdown::with_animation` pick what is drawn in front of the time left. `Animation` is `#[non_exhaustive]`, this is so new styles can be added later without causing a breaking change.
 

@@ -24,13 +24,22 @@ pub enum Animation {
     Pie,
     /// A ball bouncing between brackets.
     Bounce,
+    /// A battery that drains as time runs out.
+    Battery,
+    /// A battery that charges up as time passes.
+    Charge,
+    /// A bar whose filled part ripples like a wave.
+    Wave,
 }
 
 impl Animation {
     /// Whether it is as wide as the cells it's given, so it gets fitted to
     /// the terminal.
     pub(super) fn fills_cells(self) -> bool {
-        matches!(self, Animation::Bar | Animation::Dots | Animation::Bounce)
+        matches!(
+            self,
+            Animation::Bar | Animation::Dots | Animation::Bounce | Animation::Wave
+        )
     }
 }
 
@@ -55,6 +64,12 @@ pub(super) fn draw(
         (Animation::Pie, Charset::Ascii) => stage(elapsed, total, &ASCII_PIE).to_string(),
         (Animation::Bounce, Charset::Unicode) => bounce(elapsed, cells, '●'),
         (Animation::Bounce, Charset::Ascii) => bounce(elapsed, cells, 'o'),
+        (Animation::Battery, Charset::Unicode) => battery(elapsed, total, true, '▮', '▯'),
+        (Animation::Battery, Charset::Ascii) => battery(elapsed, total, true, '#', '-'),
+        (Animation::Charge, Charset::Unicode) => battery(elapsed, total, false, '▮', '▯'),
+        (Animation::Charge, Charset::Ascii) => battery(elapsed, total, false, '#', '-'),
+        (Animation::Wave, Charset::Unicode) => wave(elapsed, total, cells, &WAVE, ' '),
+        (Animation::Wave, Charset::Ascii) => wave(elapsed, total, cells, &ASCII_WAVE, '.'),
     };
     drawn + " "
 }
@@ -177,5 +192,68 @@ pub(super) fn bounce(elapsed: Duration, cells: usize, ball: char) -> String {
     line.push(ball);
     line.extend(std::iter::repeat_n(' ', inner - position - 1));
     line.push(']');
+    line
+}
+
+/// How many segments a battery has.
+const BATTERY_CELLS: usize = 10;
+
+/// A battery of `BATTERY_CELLS` segments between brackets. It drains from
+/// full to empty when `drain` is true, and charges from empty to full when
+/// it is false.
+pub(super) fn battery(
+    elapsed: Duration,
+    total: Duration,
+    drain: bool,
+    full: char,
+    empty: char,
+) -> String {
+    // At most `BATTERY_CELLS`, making this fit back in a `usize`
+    let passed = filled_steps(elapsed, total, BATTERY_CELLS as u128) as usize;
+    let charged = if drain {
+        BATTERY_CELLS - passed
+    } else {
+        passed
+    };
+
+    let mut line = String::with_capacity(BATTERY_CELLS * 3 + 2);
+    line.push('[');
+    line.extend(std::iter::repeat_n(full, charged));
+    line.extend(std::iter::repeat_n(empty, BATTERY_CELLS - charged));
+    line.push(']');
+    line
+}
+
+/// One wave, from low to high and back.
+const WAVE: [char; 14] = [
+    '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█', '▇', '▆', '▅', '▄', '▃', '▂',
+];
+
+/// One wave in plain ASCII.
+const ASCII_WAVE: [char; 4] = ['~', '~', '-', '-'];
+
+/// How long the wave takes to move one cell.
+const WAVE_STEP: Duration = Duration::from_millis(80);
+
+/// `width` cells: the passed part drawn with `shape` repeated and moving
+/// right as time passes, `left` for the rest.
+pub(super) fn wave(
+    elapsed: Duration,
+    total: Duration,
+    width: usize,
+    shape: &[char],
+    left: char,
+) -> String {
+    // At most `width`, making this fit back in a `usize`
+    let full = filled_steps(elapsed, total, width as u128) as usize;
+    // Below `shape.len()`, making this fit in a `usize` too
+    let shift = (elapsed.as_nanos() / WAVE_STEP.as_nanos() % shape.len() as u128) as usize;
+
+    let mut line = String::with_capacity(width * 3);
+    for cell in 0..full {
+        // Each step, every cell takes the shape of the cell before it
+        line.push(shape[(cell + shape.len() - shift) % shape.len()]);
+    }
+    line.extend(std::iter::repeat_n(left, width - full));
     line
 }
